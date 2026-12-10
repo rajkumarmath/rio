@@ -78,7 +78,7 @@ export default function PaginationBar({
       className="card mt-lg flex justify-between items-center"
       style={{
         padding: "0.95rem 1.25rem",
-        background: "#111827",
+        background: "#0e172a",
         border: "1px solid rgba(255, 255, 255, 0.08)",
         flexWrap: "wrap",
         gap: "1rem",
@@ -157,11 +157,11 @@ export default function PaginationBar({
                   borderRadius: "6px",
                   fontSize: "0.82rem",
                   fontWeight: tok === currentPage ? 700 : 500,
-                  background: tok === currentPage ? "linear-gradient(135deg, #ea580c, #f97316)" : "#090d16",
+                  background: tok === currentPage ? "#f37021" : "#070d19",
                   color: tok === currentPage ? "#ffffff" : "#cbd5e1",
                   border:
                     tok === currentPage
-                      ? "1px solid rgba(249, 115, 22, 0.6)"
+                      ? "1px solid rgba(243, 112, 33, 0.7)"
                       : "1px solid rgba(255, 255, 255, 0.1)",
                 }}
               >

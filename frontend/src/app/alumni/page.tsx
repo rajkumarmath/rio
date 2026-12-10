@@ -96,12 +96,12 @@ export default async function AlumniDirectory({
           className="card mb-md flex items-center justify-between"
           style={{
             padding: "0.8rem 1.25rem",
-            background: "#161f33",
-            border: "1px solid rgba(249, 115, 22, 0.35)",
+            background: "#16223a",
+            border: "1px solid rgba(243, 112, 33, 0.45)",
           }}
         >
           <span className="text-sm">
-            Filtering alumni working at <strong style={{ color: "#fb923c" }}>{company}</strong>
+            Filtering alumni working at <strong style={{ color: "#f37021" }}>{company}</strong>
           </span>
           <Link href={`/alumni?limit=${limit}`} className="text-xs font-semibold" style={{ color: "#38bdf8" }}>
             Clear Company Filter ×
@@ -111,7 +111,7 @@ export default async function AlumniDirectory({
 
       <div className="grid gap-lg layout-sidebar-grid">
         <aside>
-          <div className="card" style={{ position: "sticky", top: "92px", background: "#111827" }}>
+          <div className="card" style={{ position: "sticky", top: "92px", background: "#0e172a" }}>
             <h2 className="mb-md" style={{ fontSize: "1.15rem" }}>Directory Filters</h2>
             <SearchForm initial={sp} pageSize={limit} />
           </div>
@@ -155,18 +155,18 @@ export default async function AlumniDirectory({
                         height: "100%",
                         padding: 0,
                         overflow: "hidden",
-                        background: "#111827",
+                        background: "#0e172a",
                         border: "1px solid rgba(255, 255, 255, 0.08)",
                       }}
                     >
-                      {/* Top Glow Banner Strip */}
+                      {/* Top Accent Bar in REVA Saffron Orange (#F37021) or Academic Gold (#F59E0B) */}
                       <div
                         style={{
-                          height: "5px",
+                          height: "4px",
                           width: "100%",
                           background: activeCompany
-                            ? "linear-gradient(90deg, #ea580c, #f97316, #6366f1)"
-                            : "linear-gradient(90deg, #6366f1, #38bdf8)",
+                            ? "linear-gradient(90deg, #f37021, #d95d14)"
+                            : "linear-gradient(90deg, #f59e0b, #f37021)",
                         }}
                       />
 
@@ -184,8 +184,8 @@ export default async function AlumniDirectory({
                                   width: "56px",
                                   height: "56px",
                                   border: alumnus.is_claimed
-                                    ? "2.5px solid #6366f1"
-                                    : "2.5px solid #f97316",
+                                    ? "2.5px solid #2563eb"
+                                    : "2.5px solid #f37021",
                                 }}
                               />
                             </Link>
@@ -243,7 +243,7 @@ export default async function AlumniDirectory({
                             style={{
                               padding: "0.85rem",
                               borderRadius: "8px",
-                              background: "#161f33",
+                              background: "#16223a",
                               border: "1px solid rgba(255, 255, 255, 0.06)",
                             }}
                           >
@@ -259,8 +259,8 @@ export default async function AlumniDirectory({
                                       gap: "5px",
                                       padding: "0.22rem 0.65rem",
                                       borderRadius: "4px",
-                                      background: "rgba(234, 88, 12, 0.18)",
-                                      border: "1px solid rgba(249, 115, 22, 0.45)",
+                                      background: "rgba(243, 112, 33, 0.18)",
+                                      border: "1px solid rgba(243, 112, 33, 0.5)",
                                       color: "#fb923c",
                                       fontSize: "0.8rem",
                                       fontWeight: 700,
@@ -291,14 +291,14 @@ export default async function AlumniDirectory({
                                       display: "inline-block",
                                       padding: "0.2rem 0.6rem",
                                       borderRadius: "4px",
-                                      background: "rgba(99, 102, 241, 0.18)",
-                                      border: "1px solid rgba(99, 102, 241, 0.4)",
-                                      color: "#a5b4fc",
+                                      background: "rgba(245, 158, 11, 0.14)",
+                                      border: "1px solid rgba(245, 158, 11, 0.42)",
+                                      color: "#fbbf24",
                                       fontSize: "0.74rem",
                                       fontWeight: 700,
                                     }}
                                   >
-                                    Class of {batchYr || 2026} • Open to Opportunities
+                                    Class of {batchYr || 2026} &bull; Open to Opportunities
                                   </span>
                                 </div>
                                 <p

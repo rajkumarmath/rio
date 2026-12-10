@@ -95,8 +95,8 @@ def list_alumni_admin(
     )
 
 
-@router.delete("/bulk-delete")
-@router.post("/delete-all", include_in_schema=False)
+@router.post("/delete-all")
+@router.delete("/bulk-delete", include_in_schema=False)
 def bulk_delete_all_alumni(
     payload: BulkDeleteRequest = Body(...),
     db: Session = Depends(get_db),

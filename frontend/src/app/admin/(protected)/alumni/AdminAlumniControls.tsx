@@ -140,9 +140,9 @@ export default function AdminAlumniControls({
           style={{
             padding: "0.75rem 1rem",
             borderRadius: "6px",
-            background: "rgba(99, 102, 241, 0.16)",
-            border: "1px solid rgba(99, 102, 241, 0.45)",
-            color: "#a5b4fc",
+            background: "rgba(37, 99, 235, 0.16)",
+            border: "1px solid rgba(59, 130, 246, 0.45)",
+            color: "#93c5fd",
             fontWeight: 600,
           }}
         >

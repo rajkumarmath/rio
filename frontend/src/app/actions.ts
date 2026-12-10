@@ -312,8 +312,8 @@ export async function bulkDeleteAllAlumniAction(confirmPhrase: string): Promise<
   if (!token) return { error: "Unauthorized" };
 
   try {
-    const res = await fetch(`${API_BASE_URL}/api/admin/alumni/bulk-delete`, {
-      method: "DELETE",
+    const res = await fetch(`${API_BASE_URL}/api/admin/alumni/delete-all`, {
+      method: "POST",
       headers: {
         "Authorization": `Bearer ${token}`,
         "Content-Type": "application/json",

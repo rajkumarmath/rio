@@ -74,21 +74,23 @@ export default function RootLayout({
           {children}
         </main>
 
-        <footer style={{ padding: "2rem 0", marginTop: "auto", borderTop: "1px solid var(--border-color)" }}>
+        <footer style={{ padding: "2.25rem 0", marginTop: "auto", borderTop: "1px solid var(--border-color)" }}>
           <div className="container flex flex-col items-center gap-xs text-center">
             <div className="flex items-center gap-xs mb-xs" style={{ flexWrap: "wrap", justifyContent: "center" }}>
               <span className="badge-reva-navy">NAAC A+ ACCREDITED</span>
-              <span className="badge-mentor">35,000+ ALUMNI GLOBALLY</span>
+              <span className="badge-mentor">35,000+ GLOBAL ALUMNI</span>
+              <span className="badge-claimed">RUAA OFFICIAL PORTAL</span>
             </div>
 
-            <p style={{ fontWeight: 600, color: "#f8fafc" }}>
-              &copy; 2026 REVA UNIVERSITY &bull; REVA Alumni Association (RUAA)
+            <p style={{ fontWeight: 700, color: "#f8fafc", fontSize: "0.98rem" }}>
+              &copy; 2026 REVA UNIVERSITY &bull; REVA University Alumni Association (RUAA)
             </p>
-            <p className="text-sm" style={{ color: "#94a3b8" }}>
+            <p className="text-sm" style={{ color: "#cbd5e1" }}>
               Rukmini Knowledge Park, Kattigenahalli, Yelahanka, Bengaluru, Karnataka, India - 560064
             </p>
-            <p className="text-xs" style={{ color: "#64748b" }}>
-              Chancellor: Dr. P. Shyama Raju &bull; Established under Govt. of Karnataka Act No. 13 of 2013
+            <p className="text-xs" style={{ color: "#94a3b8" }}>
+              Support: <a href="mailto:alumni@reva.edu.in" style={{ color: "#f37021" }}>alumni@reva.edu.in</a> &bull;{" "}
+              <a href="mailto:support@reva.edu.in" style={{ color: "#38bdf8" }}>support@reva.edu.in</a> &bull; Govt. of Karnataka Act No. 13 of 2013
             </p>
 
             <div
@@ -96,7 +98,7 @@ export default function RootLayout({
               style={{
                 borderTop: "1px solid rgba(255, 255, 255, 0.08)",
                 width: "100%",
-                maxWidth: "560px",
+                maxWidth: "620px",
                 flexWrap: "wrap",
               }}
             >
@@ -113,7 +115,11 @@ export default function RootLayout({
               </Link>
               <span style={{ color: "#334155" }}>&bull;</span>
               <Link href="/services" className="text-xs" style={{ color: "#94a3b8" }}>
-                Contact &amp; Services
+                Alumni Assist &amp; Services
+              </Link>
+              <span style={{ color: "#334155" }}>&bull;</span>
+              <Link href="/analytics" className="text-xs" style={{ color: "#94a3b8" }}>
+                Placement Analytics
               </Link>
             </div>
           </div>

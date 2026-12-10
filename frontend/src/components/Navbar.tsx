@@ -31,10 +31,10 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
         position: "sticky",
         top: 0,
         zIndex: 100,
-        backgroundColor: "rgba(9, 13, 22, 0.85)",
+        backgroundColor: "rgba(7, 13, 25, 0.88)",
         backdropFilter: "blur(12px)",
         WebkitBackdropFilter: "blur(12px)",
-        borderBottom: "1px solid rgba(255, 255, 255, 0.1)",
+        borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
       }}
     >
       <div
@@ -45,7 +45,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           href="/"
           className="flex items-center gap-sm"
           style={{
-            fontSize: "1.25rem",
+            fontSize: "1.22rem",
             fontWeight: 700,
             color: "#f8fafc",
             textDecoration: "none",
@@ -54,12 +54,17 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           <Image
             src="/logo.png"
             alt="REVA University Official Crest"
-            width={48}
-            height={48}
+            width={46}
+            height={46}
             style={{ objectFit: "contain", borderRadius: "6px", background: "#ffffff", padding: "2px" }}
             priority
           />
-          <span style={{ letterSpacing: "-0.4px" }}>REVA AlumniSphere</span>
+          <div style={{ lineHeight: 1.15 }}>
+            <span style={{ letterSpacing: "-0.4px", display: "block" }}>REVA AlumniSphere</span>
+            <span style={{ fontSize: "0.68rem", fontWeight: 600, color: "#f37021", letterSpacing: "0.5px" }}>
+              OFFICIAL ALUMNI NETWORK
+            </span>
+          </div>
         </Link>
 
         {/* Desktop Navigation */}
@@ -83,9 +88,9 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                   fontSize: "0.86rem",
                   fontWeight: active ? 700 : 500,
                   borderRadius: "6px",
-                  color: active ? "#fb923c" : "#cbd5e1",
-                  background: active ? "rgba(234, 88, 12, 0.14)" : "transparent",
-                  border: active ? "1px solid rgba(249, 115, 22, 0.35)" : "1px solid transparent",
+                  color: active ? "#ffffff" : "#cbd5e1",
+                  background: active ? "rgba(243, 112, 33, 0.22)" : "transparent",
+                  border: active ? "1px solid rgba(243, 112, 33, 0.55)" : "1px solid transparent",
                 }}
               >
                 {item.label}
@@ -121,7 +126,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           aria-expanded={mobileOpen}
           style={{
             display: "none",
-            background: "#111827",
+            background: "#0e172a",
             border: "1px solid rgba(255, 255, 255, 0.14)",
             borderRadius: "6px",
             padding: "0.55rem",
@@ -149,8 +154,8 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
         <div
           className="mobile-menu"
           style={{
-            backgroundColor: "#090d16",
-            borderTop: "1px solid rgba(255, 255, 255, 0.1)",
+            backgroundColor: "#070d19",
+            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
             padding: "1rem",
           }}
         >
@@ -166,8 +171,8 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                   style={{
                     width: "100%",
                     justifyContent: "flex-start",
-                    borderColor: active ? "rgba(249, 115, 22, 0.45)" : undefined,
-                    color: active ? "#fb923c" : undefined,
+                    borderColor: active ? "#f37021" : undefined,
+                    color: active ? "#f37021" : undefined,
                   }}
                 >
                   {item.label}
@@ -180,7 +185,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
               className="btn btn-outline"
               style={{ width: "100%", justifyContent: "flex-start" }}
             >
-              Services Desk
+              Alumni Assist &amp; Services
             </Link>
             {userBadge ? (
               <Link

@@ -36,7 +36,7 @@ function SignInContent() {
         className="card"
         style={{
           padding: "2.5rem",
-          background: "#111827",
+          background: "#0e172a",
           border: "1px solid rgba(255, 255, 255, 0.1)",
         }}
       >
@@ -54,9 +54,9 @@ function SignInContent() {
             style={{
               padding: "0.85rem 1rem",
               borderRadius: "6px",
-              background: "rgba(99, 102, 241, 0.16)",
-              border: "1px solid rgba(99, 102, 241, 0.45)",
-              color: "#a5b4fc",
+              background: "rgba(37, 99, 235, 0.18)",
+              border: "1px solid rgba(59, 130, 246, 0.48)",
+              color: "#93c5fd",
               fontWeight: 600,
             }}
           >
@@ -70,7 +70,7 @@ function SignInContent() {
             display: "grid",
             gridTemplateColumns: "repeat(4, 1fr)",
             gap: "6px",
-            background: "#090d16",
+            background: "#070d19",
             padding: "6px",
             borderRadius: "8px",
             border: "1px solid rgba(255, 255, 255, 0.08)",
@@ -79,8 +79,8 @@ function SignInContent() {
         >
           {(
             [
-              { id: "alumni", label: "Alumni", activeBg: "linear-gradient(135deg, #ea580c, #f97316)" },
-              { id: "admin", label: "Admin", activeBg: "linear-gradient(135deg, #4f46e5, #6366f1)" },
+              { id: "alumni", label: "Alumni", activeBg: "#f37021" },
+              { id: "admin", label: "Admin", activeBg: "linear-gradient(135deg, #1e3a8a, #2563eb)" },
               { id: "faculty", label: "Faculty", activeBg: "linear-gradient(135deg, #0284c7, #38bdf8)" },
               { id: "student", label: "Student", activeBg: "linear-gradient(135deg, #d97706, #f59e0b)" },
             ] as const
