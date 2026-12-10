@@ -123,31 +123,32 @@ def list_alumni(
     if is_claimed is not None:
         query = query.filter(AlumniProfile.is_claimed == is_claimed)
 
-    if company or designation:
-        comp_pattern = f"%{company.strip()}%" if company else None
-        desig_pattern = f"%{designation.strip()}%" if designation else None
-        query = query.outerjoin(AlumniProfile.employment_history)
-        if comp_pattern:
-            query = query.filter(
-                or_(
-                    AlumniProfile.company.ilike(comp_pattern),
-                    EmploymentHistory.company.ilike(comp_pattern),
-                )
+    if company:
+        comp_pattern = f"%{company.strip()}%"
+        query = query.filter(
+            or_(
+                AlumniProfile.company.ilike(comp_pattern),
+                AlumniProfile.employment_history.any(
+                    EmploymentHistory.company.ilike(comp_pattern)
+                ),
             )
-        if desig_pattern:
-            query = query.filter(
-                or_(
-                    AlumniProfile.job_role.ilike(desig_pattern),
-                    EmploymentHistory.title.ilike(desig_pattern),
-                )
-            )
+        )
 
-    query = query.distinct().order_by(AlumniProfile.id.desc())
+    if designation:
+        desig_pattern = f"%{designation.strip()}%"
+        query = query.filter(
+            or_(
+                AlumniProfile.job_role.ilike(desig_pattern),
+                AlumniProfile.employment_history.any(
+                    EmploymentHistory.title.ilike(desig_pattern)
+                ),
+            )
+        )
 
     # Topic filtering on JSON array (handled cross-dialect cleanly for SQLite & PostgreSQL)
     if topic and topic.strip():
         target_topic = topic.strip().lower()
-        all_candidates = query.all()
+        all_candidates = query.order_by(AlumniProfile.id.desc()).all()
         filtered = [
             a for a in all_candidates
             if a.mentorship_topics and any(target_topic in str(t).lower() for t in a.mentorship_topics)
@@ -160,7 +161,7 @@ def list_alumni(
         total = query.count()
         pages = math.ceil(total / effective_size) if total > 0 else 0
         offset = (page - 1) * effective_size
-        items = query.offset(offset).limit(effective_size).all()
+        items = query.order_by(AlumniProfile.id.desc()).offset(offset).limit(effective_size).all()
 
     schema_cls = AlumniAuthenticatedOut if current_user is not None else AlumniPublicOut
     serialized_items = [schema_cls.model_validate(item) for item in items]

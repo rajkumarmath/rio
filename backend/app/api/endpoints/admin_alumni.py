@@ -35,13 +35,11 @@ def list_alumni_admin(
             )
         )
 
-    query = query.order_by(AlumniProfile.id.desc())
-
     total = query.count()
     pages = math.ceil(total / size) if total > 0 else 0
 
     offset = (page - 1) * size
-    items = query.offset(offset).limit(size).all()
+    items = query.order_by(AlumniProfile.id.desc()).offset(offset).limit(size).all()
 
     return AlumniAdminPaginatedResponse(
         items=items,
