@@ -121,9 +121,9 @@ export default function AdminAlumniControls({
             style={{
               padding: "0.45rem 0.85rem",
               borderRadius: "6px",
-              background: "rgba(127, 29, 29, 0.22)",
-              border: "1px solid rgba(239, 68, 68, 0.5)",
-              color: "#fca5a5",
+              background: "#fee2e2",
+              border: "1px solid #fca5a5",
+              color: "#991b1b",
               fontSize: "0.78rem",
               fontWeight: 600,
               cursor: "pointer",
@@ -140,9 +140,9 @@ export default function AdminAlumniControls({
           style={{
             padding: "0.75rem 1rem",
             borderRadius: "6px",
-            background: "rgba(37, 99, 235, 0.16)",
-            border: "1px solid rgba(59, 130, 246, 0.45)",
-            color: "#93c5fd",
+            background: "#fff7ed",
+            border: "1px solid #fed7aa",
+            color: "#c2410c",
             fontWeight: 600,
           }}
         >
@@ -155,16 +155,16 @@ export default function AdminAlumniControls({
         className="card"
         style={{
           padding: "1rem 1.25rem",
-          background: "#111827",
-          border: "1px solid rgba(255, 255, 255, 0.08)",
+          background: "#ffffff",
+          border: "1px solid #e5e7eb",
         }}
       >
         <div
-          className="grid gap-sm"
+          className="grid gap-sm admin-filter-grid"
           style={{ gridTemplateColumns: "2fr repeat(4, minmax(120px, 1fr))", alignItems: "end" }}
         >
           <div>
-            <label className="text-xs font-semibold mb-xs block" style={{ color: "#94a3b8" }}>
+            <label className="text-xs font-semibold mb-xs block" style={{ color: "#475569" }}>
               Live Search (Name, SRN, Email, Company)
             </label>
             <input
@@ -275,8 +275,9 @@ export default function AdminAlumniControls({
               maxWidth: "480px",
               width: "100%",
               padding: "2rem",
-              background: "#111827",
-              border: "1px solid rgba(239, 68, 68, 0.55)",
+              background: "#ffffff",
+              border: "1px solid #fca5a5",
+              borderTop: "4px solid #dc2626",
             }}
           >
             <span
@@ -284,24 +285,24 @@ export default function AdminAlumniControls({
                 display: "inline-block",
                 padding: "0.2rem 0.6rem",
                 borderRadius: "4px",
-                background: "rgba(239, 68, 68, 0.2)",
-                color: "#fca5a5",
+                background: "#fee2e2",
+                color: "#991b1b",
                 fontSize: "0.72rem",
                 fontWeight: 700,
               }}
             >
-              DANGER ZONE • IRREVERSIBLE
+              DANGER ZONE &bull; IRREVERSIBLE
             </span>
-            <h2 id="bulk-delete-title" style={{ fontSize: "1.35rem", marginTop: "0.6rem", color: "#f8fafc" }}>
+            <h2 id="bulk-delete-title" style={{ fontSize: "1.35rem", marginTop: "0.6rem", color: "#1e293b" }}>
               Erase All Alumni Records?
             </h2>
-            <p className="text-sm mt-xs" style={{ color: "#cbd5e1", lineHeight: 1.55 }}>
+            <p className="text-sm mt-xs" style={{ color: "#475569", lineHeight: 1.55 }}>
               This will permanently delete every student/alumni profile, employment/education history, and referral post from the PostgreSQL database.
             </p>
 
             <div className="mt-md">
-              <label className="text-xs font-semibold mb-xs block" style={{ color: "#fca5a5" }}>
-                Type <strong style={{ color: "#ffffff" }}>DELETE ALL ALUMNI</strong> to confirm:
+              <label className="text-xs font-semibold mb-xs block" style={{ color: "#991b1b" }}>
+                Type <strong style={{ color: "#1e293b" }}>DELETE ALL ALUMNI</strong> to confirm:
               </label>
               <input
                 type="text"
@@ -309,12 +310,12 @@ export default function AdminAlumniControls({
                 placeholder="DELETE ALL ALUMNI"
                 value={confirmPhrase}
                 onChange={(e) => setConfirmPhrase(e.target.value)}
-                style={{ borderColor: "rgba(239, 68, 68, 0.45)" }}
+                style={{ borderColor: "#fca5a5" }}
               />
             </div>
 
             {bulkError && (
-              <div className="text-xs mt-sm" style={{ color: "#fca5a5" }}>
+              <div className="text-xs mt-sm" style={{ color: "#dc2626", fontWeight: 600 }}>
                 {bulkError}
               </div>
             )}
@@ -335,12 +336,11 @@ export default function AdminAlumniControls({
                 style={{
                   padding: "0.6rem 1.25rem",
                   borderRadius: "6px",
-                  border: "1px solid #ef4444",
-                  background: confirmPhrase.trim() === "DELETE ALL ALUMNI" ? "#dc2626" : "rgba(127, 29, 29, 0.35)",
-                  color: "#ffffff",
+                  border: "1px solid #dc2626",
+                  background: confirmPhrase.trim() === "DELETE ALL ALUMNI" ? "#dc2626" : "#fecaca",
+                  color: confirmPhrase.trim() === "DELETE ALL ALUMNI" ? "#ffffff" : "#991b1b",
                   fontWeight: 700,
                   cursor: confirmPhrase.trim() === "DELETE ALL ALUMNI" ? "pointer" : "not-allowed",
-                  opacity: confirmPhrase.trim() === "DELETE ALL ALUMNI" ? 1 : 0.6,
                 }}
               >
                 {deletingAll ? "Deleting..." : "Confirm Erase All"}

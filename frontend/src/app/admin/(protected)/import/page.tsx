@@ -25,12 +25,12 @@ export default function AdminImportPage() {
         </div>
       </div>
 
-      <div className="card mb-lg" style={{ background: "#111827" }}>
-        <h2 className="mb-sm" style={{ fontSize: "1.15rem" }}>
+      <div className="card mb-lg" style={{ background: "#ffffff" }}>
+        <h2 className="mb-sm" style={{ fontSize: "1.15rem", color: "#1e293b" }}>
           Multi-Sheet Workbook Support &amp; Supported Columns
         </h2>
         <p className="text-secondary text-sm mb-md">
-          Upload REVA Alumni Cell multi-sheet `.xlsx` workbooks (e.g. `AIML` &amp; `AI&DS` tabs) or `.csv` files. Dynamic header detection skips university title banners and performs Smart SRN Upserts without overwriting claimed profiles.
+          Upload REVA Alumni Cell multi-sheet `.xlsx` workbooks (e.g. `AIML` &amp; `AI&amp;DS` tabs) or `.csv` files. Dynamic header detection skips university title banners and performs Smart SRN Upserts without overwriting claimed profiles.
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: "0.65rem", fontSize: "0.86rem" }}>
@@ -50,18 +50,18 @@ export default function AdminImportPage() {
               style={{
                 padding: "0.6rem 0.8rem",
                 borderRadius: "6px",
-                background: "#161f33",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
+                background: "#f8f9fa",
+                border: "1px solid #e5e7eb",
               }}
             >
-              <strong style={{ color: "#fb923c" }}>{col.label}</strong>
+              <strong style={{ color: "#c2410c" }}>{col.label}</strong>
               <div className="text-secondary text-xs mt-xs">{col.hint}</div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="card" style={{ background: "#111827" }}>
+      <div className="card" style={{ background: "#ffffff" }}>
         <ImportForm />
       </div>
     </div>

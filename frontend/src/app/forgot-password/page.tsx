@@ -34,13 +34,14 @@ export default function ForgotPasswordPage() {
         className="card"
         style={{
           padding: "2.5rem",
-          background: "#111827",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
+          background: "#ffffff",
+          border: "1px solid #e5e7eb",
+          borderTop: "4px solid #e85d04",
         }}
       >
         <div className="text-center mb-lg">
           <span className="badge-reva-navy mb-xs">ACCOUNT RECOVERY</span>
-          <h1 style={{ fontSize: "2rem", marginTop: "0.5rem" }}>Reset Alumni Password</h1>
+          <h1 style={{ fontSize: "2rem", marginTop: "0.5rem", color: "#1e293b" }}>Reset Alumni Password</h1>
           <p className="text-secondary text-sm mt-xs">
             Verify your SRN or registered email along with your Date of Birth to receive a 6-digit password reset OTP.
           </p>
@@ -59,28 +60,28 @@ export default function ForgotPasswordPage() {
             style={{
               padding: "0.75rem 1rem",
               borderRadius: "6px",
-              background: !stepTwoActive ? "#161f33" : "#090d16",
-              border: !stepTwoActive ? "1px solid #f97316" : "1px solid rgba(255, 255, 255, 0.08)",
+              background: !stepTwoActive ? "#fff7ed" : "#f8f9fa",
+              border: !stepTwoActive ? "1px solid #e85d04" : "1px solid #e5e7eb",
             }}
           >
-            <div className="text-xs font-semibold" style={{ color: !stepTwoActive ? "#fb923c" : "#64748b" }}>
+            <div className="text-xs font-semibold" style={{ color: !stepTwoActive ? "#c2410c" : "#64748b" }}>
               STEP 1
             </div>
-            <div className="text-sm font-semibold">Verify SRN / Email &amp; DOB</div>
+            <div className="text-sm font-semibold" style={{ color: "#1e293b" }}>Verify SRN / Email &amp; DOB</div>
           </div>
 
           <div
             style={{
               padding: "0.75rem 1rem",
               borderRadius: "6px",
-              background: stepTwoActive ? "#161f33" : "#090d16",
-              border: stepTwoActive ? "1px solid #f97316" : "1px solid rgba(255, 255, 255, 0.08)",
+              background: stepTwoActive ? "#fff7ed" : "#f8f9fa",
+              border: stepTwoActive ? "1px solid #e85d04" : "1px solid #e5e7eb",
             }}
           >
-            <div className="text-xs font-semibold" style={{ color: stepTwoActive ? "#fb923c" : "#64748b" }}>
+            <div className="text-xs font-semibold" style={{ color: stepTwoActive ? "#c2410c" : "#64748b" }}>
               STEP 2
             </div>
-            <div className="text-sm font-semibold">Enter OTP &amp; New Password</div>
+            <div className="text-sm font-semibold" style={{ color: "#1e293b" }}>Enter OTP &amp; New Password</div>
           </div>
         </div>
 
@@ -99,9 +100,9 @@ export default function ForgotPasswordPage() {
                 style={{
                   padding: "0.85rem 1rem",
                   borderRadius: "6px",
-                  background: "rgba(127, 29, 29, 0.35)",
-                  border: "1px solid #ef4444",
-                  color: "#fca5a5",
+                  background: "#fee2e2",
+                  border: "1px solid #dc2626",
+                  color: "#991b1b",
                   fontSize: "0.9rem",
                 }}
               >
@@ -153,9 +154,9 @@ export default function ForgotPasswordPage() {
               style={{
                 padding: "0.9rem 1rem",
                 borderRadius: "6px",
-                background: "rgba(56, 189, 248, 0.12)",
-                border: "1px solid rgba(56, 189, 248, 0.35)",
-                color: "#e0f2fe",
+                background: "#fff7ed",
+                border: "1px solid #fed7aa",
+                color: "#1e293b",
                 fontSize: "0.9rem",
               }}
             >
@@ -164,7 +165,7 @@ export default function ForgotPasswordPage() {
                 <strong>{initState?.masked_email}</strong>.
               </div>
               {initState?.dev_hint && (
-                <div className="text-xs mt-xs" style={{ color: "#fb923c" }}>
+                <div className="text-xs mt-xs" style={{ color: "#c2410c", fontWeight: 600 }}>
                   Dev Mode: Check your backend terminal console for the 6-digit reset OTP.
                 </div>
               )}
@@ -175,9 +176,9 @@ export default function ForgotPasswordPage() {
                 style={{
                   padding: "0.85rem 1rem",
                   borderRadius: "6px",
-                  background: "rgba(127, 29, 29, 0.35)",
-                  border: "1px solid #ef4444",
-                  color: "#fca5a5",
+                  background: "#fee2e2",
+                  border: "1px solid #dc2626",
+                  color: "#991b1b",
                   fontSize: "0.9rem",
                 }}
               >
@@ -251,13 +252,13 @@ export default function ForgotPasswordPage() {
 
         <div
           className="flex justify-between items-center mt-lg pt-md"
-          style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)", flexWrap: "wrap", gap: "0.75rem" }}
+          style={{ borderTop: "1px solid #e5e7eb", flexWrap: "wrap", gap: "0.75rem" }}
         >
-          <Link href="/signin" className="text-sm" style={{ color: "#94a3b8" }}>
-            ← Back to Sign In
+          <Link href="/signin" className="text-sm" style={{ color: "#64748b" }}>
+            &larr; Back to Sign In
           </Link>
-          <Link href="/claim-profile" className="text-sm font-semibold" style={{ color: "#fb923c" }}>
-            Haven&apos;t Claimed Yet? Claim Profile →
+          <Link href="/claim-profile" className="text-sm font-semibold" style={{ color: "#e85d04" }}>
+            Haven&apos;t Claimed Yet? Claim Profile &rarr;
           </Link>
         </div>
       </div>

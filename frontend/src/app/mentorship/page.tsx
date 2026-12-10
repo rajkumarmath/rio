@@ -27,14 +27,15 @@ export default async function MentorshipHubPage() {
 
   return (
     <div className="container py-lg">
-      {/* Dark-mode minimal high-contrast Hero */}
+      {/* Light Academic Header */}
       <div
         className="card mb-lg text-center"
         style={{
           padding: "3rem 1.5rem",
-          background: "#0f172a",
-          color: "#f8fafc",
-          border: "1px solid #334155",
+          background: "#1e293b",
+          color: "#ffffff",
+          border: "none",
+          borderBottom: "4px solid #e85d04",
         }}
       >
         <span className="badge-mentor mb-xs" style={{ display: "inline-block" }}>
@@ -53,8 +54,8 @@ export default async function MentorshipHubPage() {
           </Link>
           <Link
             href="/alumni?open_to_mentor=true"
-            className="btn btn-outline"
-            style={{ padding: "0.75rem 1.8rem", background: "#020617", color: "#f8fafc", borderColor: "#334155" }}
+            className="btn"
+            style={{ padding: "0.75rem 1.8rem", background: "#ffffff", color: "#1e293b", border: "1px solid #ffffff", fontWeight: 600 }}
           >
             Browse All Mentors
           </Link>
@@ -63,7 +64,7 @@ export default async function MentorshipHubPage() {
 
       {/* Topic Discovery Chips */}
       <div className="mb-lg">
-        <h2 style={{ fontSize: "1.35rem", marginBottom: "0.85rem" }}>Discover Mentors by Topic</h2>
+        <h2 style={{ fontSize: "1.35rem", marginBottom: "0.85rem", color: "#1e293b" }}>Discover Mentors by Topic</h2>
         <div className="flex gap-sm" style={{ flexWrap: "wrap" }}>
           {MENTOR_TOPICS.map((topic) => (
             <Link
@@ -72,14 +73,14 @@ export default async function MentorshipHubPage() {
               className="card"
               style={{
                 padding: "0.75rem 1.25rem",
-                background: "#0f172a",
-                color: "#fb923c",
-                border: "1px solid #334155",
+                background: "#ffffff",
+                color: "#c2410c",
+                border: "1px solid #e5e7eb",
                 fontWeight: 600,
                 fontSize: "0.9rem",
               }}
             >
-              {topic} →
+              {topic} &rarr;
             </Link>
           ))}
         </div>
@@ -89,18 +90,18 @@ export default async function MentorshipHubPage() {
       <div id="mentors-directory">
         <div className="flex justify-between items-center mb-md" style={{ flexWrap: "wrap", gap: "1rem" }}>
           <div>
-            <h2 style={{ fontSize: "1.4rem" }}>Verified Alumni Mentors</h2>
+            <h2 style={{ fontSize: "1.4rem", color: "#1e293b" }}>Verified Alumni Mentors</h2>
             <p className="text-secondary text-sm">Alumni who opted in to guide REVA juniors</p>
           </div>
-          <Link href="/alumni?open_to_mentor=true" className="text-sm font-semibold" style={{ color: "var(--accent-color)" }}>
-            View Full Filtered Directory →
+          <Link href="/alumni?open_to_mentor=true" className="text-sm font-semibold" style={{ color: "#e85d04" }}>
+            View Full Filtered Directory &rarr;
           </Link>
         </div>
 
         {mentors.length === 0 ? (
           <div
             className="card text-center py-lg"
-            style={{ background: "#0f172a", color: "#94a3b8", border: "1px solid #1e293b" }}
+            style={{ background: "#ffffff", color: "#64748b", border: "1px solid #e5e7eb" }}
           >
             No mentors opted in yet. Claim your profile to enable the &ldquo;Open to Mentor&rdquo; badge.
           </div>
@@ -118,9 +119,10 @@ export default async function MentorshipHubPage() {
                   className="card flex flex-col justify-between"
                   style={{
                     padding: "1.5rem",
-                    background: "#0f172a",
-                    color: "#f8fafc",
-                    border: "1px solid #1e293b",
+                    background: "#ffffff",
+                    color: "#1e293b",
+                    border: "1px solid #e5e7eb",
+                    borderTop: "3px solid #e85d04",
                   }}
                 >
                   <div>
@@ -137,14 +139,14 @@ export default async function MentorshipHubPage() {
 
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <Link href={`/alumni/${alumnus.id}`}>
-                          <h3 style={{ fontSize: "1.15rem", margin: 0, color: "#ffffff" }}>
+                          <h3 style={{ fontSize: "1.15rem", margin: 0, color: "#1e293b" }}>
                             {displayName}
                           </h3>
                         </Link>
-                        <div className="text-xs mt-xs" style={{ color: "#94a3b8" }}>
+                        <div className="text-xs mt-xs" style={{ color: "#64748b" }}>
                           {alumnus.program || alumnus.department?.name || "REVA University"}
                           {alumnus.batch_year || alumnus.batch?.year
-                            ? ` · Class of ${alumnus.batch_year || alumnus.batch?.year}`
+                            ? ` • Class of ${alumnus.batch_year || alumnus.batch?.year}`
                             : ""}
                         </div>
                         <span className="badge-mentor mt-xs" style={{ fontSize: "0.68rem", padding: "0.18rem 0.5rem" }}>
@@ -154,13 +156,13 @@ export default async function MentorshipHubPage() {
                     </div>
 
                     {(activeCompany || activeRole) && (
-                      <div className="mt-xs pt-xs" style={{ borderTop: "1px solid #1e293b" }}>
-                        {activeRole && <p className="text-sm font-semibold" style={{ color: "#e2e8f0" }}>{activeRole}</p>}
+                      <div className="mt-xs pt-xs" style={{ borderTop: "1px solid #f1f5f9" }}>
+                        {activeRole && <p className="text-sm font-semibold" style={{ color: "#334155" }}>{activeRole}</p>}
                         {activeCompany && (
                           <Link
                             href={`/alumni?company=${encodeURIComponent(activeCompany)}`}
                             className="text-sm"
-                            style={{ color: "#fb923c", fontWeight: 600 }}
+                            style={{ color: "#e85d04", fontWeight: 600 }}
                           >
                             {activeCompany}
                           </Link>
@@ -176,9 +178,9 @@ export default async function MentorshipHubPage() {
                             style={{
                               padding: "0.15rem 0.5rem",
                               borderRadius: "4px",
-                              background: "#020617",
-                              border: "1px solid #334155",
-                              color: "#cbd5e1",
+                              background: "#f8f9fa",
+                              border: "1px solid #e5e7eb",
+                              color: "#334155",
                               fontSize: "0.72rem",
                             }}
                           >
@@ -189,10 +191,10 @@ export default async function MentorshipHubPage() {
                     )}
                   </div>
 
-                  <div className="mt-md pt-xs flex justify-between items-center text-xs" style={{ borderTop: "1px solid #1e293b", color: "#94a3b8" }}>
+                  <div className="mt-md pt-xs flex justify-between items-center text-xs" style={{ borderTop: "1px solid #f1f5f9", color: "#64748b" }}>
                     <span>{alumnus.city || alumnus.location || "REVA Alumni Mentor"}</span>
-                    <Link href={`/alumni/${alumnus.id}`} className="font-semibold text-sm" style={{ color: "#fb923c" }}>
-                      View Mentor Profile →
+                    <Link href={`/alumni/${alumnus.id}`} className="font-semibold text-sm" style={{ color: "#e85d04" }}>
+                      View Mentor Profile &rarr;
                     </Link>
                   </div>
                 </div>

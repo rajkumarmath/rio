@@ -27,7 +27,7 @@ export default async function AdminDashboard() {
       {error && (
         <div
           className="card text-center mb-lg"
-          style={{ color: "#fca5a5", background: "rgba(127, 29, 29, 0.25)", borderColor: "#ef4444" }}
+          style={{ color: "#991b1b", background: "#fee2e2", borderColor: "#dc2626" }}
         >
           {error}
         </div>
@@ -35,33 +35,36 @@ export default async function AdminDashboard() {
 
       {stats && (
         <div className="grid grid-cols-2 gap-md mb-lg">
-          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#0e172a" }}>
-            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#f37021" }}>{stats.alumni_count}</span>
+          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#ffffff", borderTop: "3px solid #e85d04" }}>
+            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#e85d04" }}>{stats.alumni_count}</span>
             <span className="text-secondary font-semibold text-sm">Total Alumni Records</span>
           </div>
-          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#0e172a" }}>
-            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#38bdf8" }}>{stats.announcements_count}</span>
+          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#ffffff", borderTop: "3px solid #1e293b" }}>
+            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#1e293b" }}>{stats.announcements_count}</span>
             <span className="text-secondary font-semibold text-sm">Published Announcements</span>
           </div>
-          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#0e172a" }}>
-            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#f59e0b" }}>{stats.departments_count}</span>
+          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#ffffff", borderTop: "3px solid #d97706" }}>
+            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#d97706" }}>{stats.departments_count}</span>
             <span className="text-secondary font-semibold text-sm">Programs / Departments</span>
           </div>
-          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#0e172a" }}>
-            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#f8fafc" }}>{stats.batches_count}</span>
+          <div className="card flex flex-col items-center justify-center py-lg" style={{ background: "#ffffff", borderTop: "3px solid #1e293b" }}>
+            <span style={{ fontSize: "2.8rem", fontWeight: 700, color: "#1e293b" }}>{stats.batches_count}</span>
             <span className="text-secondary font-semibold text-sm">Graduation Batches</span>
           </div>
         </div>
       )}
 
-      <div className="card" style={{ background: "#111827" }}>
-        <h2 className="mb-md" style={{ fontSize: "1.2rem" }}>Quick Actions</h2>
+      <div className="card" style={{ background: "#ffffff" }}>
+        <h2 className="mb-md" style={{ fontSize: "1.2rem", color: "#1e293b" }}>Quick Actions</h2>
         <div className="flex gap-sm" style={{ flexWrap: "wrap" }}>
           <Link href="/admin/import" className="btn btn-accent">
             Import Excel Workbook
           </Link>
           <Link href="/admin/alumni" className="btn btn-primary">
             Manage Alumni Directory
+          </Link>
+          <Link href="/admin/content" className="btn btn-outline">
+            Edit Website Content (CMS)
           </Link>
           <Link href="/admin/announcements/new" className="btn btn-outline">
             Create Announcement

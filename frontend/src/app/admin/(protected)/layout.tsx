@@ -10,41 +10,51 @@ export default function AdminProtectedLayout({
     <div className="container py-lg">
       <div className="grid gap-lg admin-sidebar-grid">
         <aside>
-          <div className="card flex flex-col gap-xs" style={{ position: "sticky", top: "92px", background: "#111827" }}>
+          <div
+            className="card flex flex-col gap-xs"
+            style={{ position: "sticky", top: "92px", background: "#ffffff", borderTop: "3px solid #e85d04" }}
+          >
             <span className="badge-reva-navy mb-xs" style={{ alignSelf: "flex-start" }}>
               ADMINISTRATION
             </span>
-            <h2 className="mb-sm" style={{ fontSize: "1.15rem" }}>Control Panel</h2>
+            <h2 className="mb-sm" style={{ fontSize: "1.15rem", color: "#1e293b" }}>Control Panel</h2>
             <Link
               href="/admin"
               className="font-semibold text-sm"
-              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#e2e8f0" }}
+              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#334155" }}
             >
               Dashboard
             </Link>
             <Link
               href="/admin/alumni"
               className="font-semibold text-sm"
-              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#e2e8f0" }}
+              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#334155" }}
             >
               Alumni Management
             </Link>
             <Link
+              href="/admin/content"
+              className="font-semibold text-sm"
+              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#c2410c", background: "#fff7ed" }}
+            >
+              Website Content (CMS)
+            </Link>
+            <Link
               href="/admin/announcements"
               className="font-semibold text-sm"
-              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#e2e8f0" }}
+              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#334155" }}
             >
               Announcements
             </Link>
             <Link
               href="/admin/import"
               className="font-semibold text-sm"
-              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#fb923c" }}
+              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#e85d04" }}
             >
               Import Excel Data
             </Link>
 
-            <hr style={{ margin: "0.85rem 0", borderColor: "rgba(255, 255, 255, 0.08)" }} />
+            <hr style={{ margin: "0.85rem 0", borderColor: "#e5e7eb" }} />
 
             <form action={logout}>
               <button type="submit" className="btn btn-outline" style={{ width: "100%" }}>

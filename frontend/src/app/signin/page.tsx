@@ -36,13 +36,14 @@ function SignInContent() {
         className="card"
         style={{
           padding: "2.5rem",
-          background: "#0e172a",
-          border: "1px solid rgba(255, 255, 255, 0.1)",
+          background: "#ffffff",
+          border: "1px solid #e5e7eb",
+          borderTop: "4px solid #e85d04",
         }}
       >
         <div className="text-center mb-lg">
           <span className="badge-reva-navy mb-xs">REVA UNIVERSITY PORTAL</span>
-          <h1 style={{ fontSize: "2.15rem", marginTop: "0.5rem" }}>Sign In to AlumniSphere</h1>
+          <h1 style={{ fontSize: "2.15rem", marginTop: "0.5rem", color: "#1e293b" }}>Sign In to AlumniSphere</h1>
           <p className="text-secondary text-sm mt-xs">
             Select your institutional role to access authorized university tools.
           </p>
@@ -54,9 +55,9 @@ function SignInContent() {
             style={{
               padding: "0.85rem 1rem",
               borderRadius: "6px",
-              background: "rgba(37, 99, 235, 0.18)",
-              border: "1px solid rgba(59, 130, 246, 0.48)",
-              color: "#93c5fd",
+              background: "#fff7ed",
+              border: "1px solid #fed7aa",
+              color: "#c2410c",
               fontWeight: 600,
             }}
           >
@@ -70,19 +71,19 @@ function SignInContent() {
             display: "grid",
             gridTemplateColumns: "repeat(4, 1fr)",
             gap: "6px",
-            background: "#070d19",
+            background: "#f1f5f9",
             padding: "6px",
             borderRadius: "8px",
-            border: "1px solid rgba(255, 255, 255, 0.08)",
+            border: "1px solid #e2e8f0",
             marginBottom: "1.75rem",
           }}
         >
           {(
             [
-              { id: "alumni", label: "Alumni", activeBg: "#f37021" },
-              { id: "admin", label: "Admin", activeBg: "linear-gradient(135deg, #1e3a8a, #2563eb)" },
-              { id: "faculty", label: "Faculty", activeBg: "linear-gradient(135deg, #0284c7, #38bdf8)" },
-              { id: "student", label: "Student", activeBg: "linear-gradient(135deg, #d97706, #f59e0b)" },
+              { id: "alumni", label: "Alumni", activeBg: "#e85d04" },
+              { id: "admin", label: "Admin", activeBg: "#1e293b" },
+              { id: "faculty", label: "Faculty", activeBg: "#d97706" },
+              { id: "student", label: "Student", activeBg: "#334155" },
             ] as const
           ).map((tab) => {
             const active = role === tab.id;
@@ -103,7 +104,7 @@ function SignInContent() {
                   cursor: "pointer",
                   transition: "all 0.2s ease",
                   background: active ? tab.activeBg : "transparent",
-                  color: active ? "#ffffff" : "#94a3b8",
+                  color: active ? "#ffffff" : "#475569",
                 }}
               >
                 {tab.label}
@@ -118,9 +119,9 @@ function SignInContent() {
             style={{
               padding: "0.75rem",
               borderRadius: "6px",
-              background: "rgba(56, 189, 248, 0.14)",
-              border: "1px solid rgba(56, 189, 248, 0.35)",
-              color: "#38bdf8",
+              background: "#fff7ed",
+              border: "1px solid #fed7aa",
+              color: "#c2410c",
               fontWeight: 600,
             }}
           >
@@ -144,9 +145,9 @@ function SignInContent() {
                 style={{
                   padding: "0.75rem",
                   borderRadius: "6px",
-                  background: "rgba(127, 29, 29, 0.35)",
-                  border: "1px solid #ef4444",
-                  color: "#fca5a5",
+                  background: "#fee2e2",
+                  border: "1px solid #dc2626",
+                  color: "#991b1b",
                   fontWeight: 500,
                 }}
               >
@@ -177,7 +178,7 @@ function SignInContent() {
                   <Link
                     href="/forgot-password"
                     className="text-xs font-semibold"
-                    style={{ color: "#38bdf8" }}
+                    style={{ color: "#e85d04" }}
                   >
                     Forgot Password?
                   </Link>
@@ -207,7 +208,7 @@ function SignInContent() {
                 style={{
                   margin: "1rem 0 0.25rem 0",
                   textAlign: "center",
-                  borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+                  borderTop: "1px solid #e5e7eb",
                   position: "relative",
                 }}
               >
@@ -215,9 +216,9 @@ function SignInContent() {
                   style={{
                     position: "relative",
                     top: "-0.75rem",
-                    background: "#111827",
+                    background: "#ffffff",
                     padding: "0 0.9rem",
-                    color: "#94a3b8",
+                    color: "#64748b",
                     fontSize: "0.75rem",
                   }}
                 >
@@ -228,9 +229,9 @@ function SignInContent() {
               <Link
                 href="/claim-profile"
                 className="btn btn-outline text-center"
-                style={{ width: "100%", padding: "0.8rem", color: "#fb923c" }}
+                style={{ width: "100%", padding: "0.8rem", color: "#c2410c", borderColor: "#e85d04" }}
               >
-                Claim Profile via SRN + DOB + OTP →
+                Claim Profile via SRN + DOB + OTP &rarr;
               </Link>
             </form>
           </div>
@@ -252,9 +253,9 @@ function SignInContent() {
                 style={{
                   padding: "0.75rem",
                   borderRadius: "6px",
-                  background: "rgba(127, 29, 29, 0.35)",
-                  border: "1px solid #ef4444",
-                  color: "#fca5a5",
+                  background: "#fee2e2",
+                  border: "1px solid #dc2626",
+                  color: "#991b1b",
                   fontWeight: 500,
                 }}
               >

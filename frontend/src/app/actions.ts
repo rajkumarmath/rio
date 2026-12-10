@@ -522,6 +522,126 @@ export async function importPreviewAction(formData: FormData) {
   }
 }
 
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
+  }
+}
+
+
 export async function importExecuteAction(payload: {
   file_id: string;
   mapping?: Record<string, string | null> | null;
@@ -546,6 +666,126 @@ export async function importExecuteAction(payload: {
     return { error: "Network error" };
   }
 }
+
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
+  }
+}
+
 
 export async function createAlumniAction(formData: FormData) {
   const cookieStore = await cookies();
@@ -581,6 +821,126 @@ export async function createAlumniAction(formData: FormData) {
   }
 }
 
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
+  }
+}
+
+
 export async function createAnnouncementAction(formData: FormData) {
   const cookieStore = await cookies();
   const token = cookieStore.get("admin_token")?.value;
@@ -606,6 +966,126 @@ export async function createAnnouncementAction(formData: FormData) {
     return { error: "Network error" };
   }
 }
+
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
+  }
+}
+
 
 export async function editAlumniAction(id: number, formData: FormData) {
   const cookieStore = await cookies();
@@ -641,6 +1121,126 @@ export async function editAlumniAction(id: number, formData: FormData) {
   }
 }
 
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
+  }
+}
+
+
 export async function editAnnouncementAction(id: number, formData: FormData) {
   const cookieStore = await cookies();
   const token = cookieStore.get("admin_token")?.value;
@@ -664,5 +1264,244 @@ export async function editAnnouncementAction(id: number, formData: FormData) {
     return { data };
   } catch {
     return { error: "Network error" };
+  }
+}
+
+
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
+  }
+}
+
+// --- Admin CMS Actions ---
+
+export async function saveCmsSectionAction(
+  sectionKey: string,
+  title: string,
+  content_json: Record<string, unknown>
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/sections/${encodeURIComponent(sectionKey)}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title, content_json }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to save section content" };
+    return { data };
+  } catch {
+    return { error: "Network error while saving CMS section" };
+  }
+}
+
+export async function createCampusEventAction(payload: {
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to create event" };
+    return { data };
+  } catch {
+    return { error: "Network error while creating event" };
+  }
+}
+
+export async function deleteCampusEventAction(eventId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/events/${eventId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete event" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting event" };
+  }
+}
+
+export async function createConversationAction(payload: {
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+}): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to add alumni conversation" };
+    return { data };
+  } catch {
+    return { error: "Network error while adding conversation" };
+  }
+}
+
+export async function deleteConversationAction(convId: number): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/cms/conversations/${convId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete conversation" };
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting conversation" };
   }
 }

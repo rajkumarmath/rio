@@ -68,7 +68,7 @@ export default async function AdminAlumniList({
       {error && (
         <div
           className="card text-center"
-          style={{ color: "#fca5a5", background: "rgba(127, 29, 29, 0.25)", borderColor: "#ef4444" }}
+          style={{ color: "#991b1b", background: "#fee2e2", borderColor: "#dc2626" }}
         >
           {error}
         </div>
@@ -81,10 +81,10 @@ export default async function AdminAlumniList({
       )}
 
       {data && data.items.length > 0 && (
-        <div className="card" style={{ padding: 0, overflowX: "auto", background: "#111827" }}>
+        <div className="card" style={{ padding: 0, overflowX: "auto", background: "#ffffff" }}>
           <table style={{ width: "100%", borderCollapse: "collapse", textAlign: "left", minWidth: "780px" }}>
             <thead>
-              <tr>
+              <tr style={{ background: "#f8f9fa" }}>
                 <th>SRN</th>
                 <th>Name</th>
                 <th>Program &amp; Sec</th>
@@ -106,8 +106,9 @@ export default async function AdminAlumniList({
                         style={{
                           padding: "0.18rem 0.5rem",
                           borderRadius: "4px",
-                          background: "rgba(56, 189, 248, 0.14)",
-                          color: "#38bdf8",
+                          background: "#f1f5f9",
+                          border: "1px solid #cbd5e1",
+                          color: "#1e293b",
                           fontSize: "0.75rem",
                           fontWeight: 700,
                         }}
@@ -115,8 +116,8 @@ export default async function AdminAlumniList({
                         {alumnus.srn || `#${alumnus.id}`}
                       </span>
                     </td>
-                    <td style={{ fontWeight: 600 }}>{displayName}</td>
-                    <td style={{ color: "#cbd5e1" }}>
+                    <td style={{ fontWeight: 600, color: "#1e293b" }}>{displayName}</td>
+                    <td style={{ color: "#475569" }}>
                       {alumnus.program || alumnus.department?.code || "—"}
                       {alumnus.section ? ` • Sec ${alumnus.section}` : ""}
                     </td>
@@ -126,8 +127,9 @@ export default async function AdminAlumniList({
                           style={{
                             padding: "0.18rem 0.55rem",
                             borderRadius: "4px",
-                            background: "rgba(234, 88, 12, 0.16)",
-                            color: "#fb923c",
+                            background: "#fff7ed",
+                            border: "1px solid #fed7aa",
+                            color: "#c2410c",
                             fontSize: "0.78rem",
                             fontWeight: 600,
                           }}
@@ -146,8 +148,8 @@ export default async function AdminAlumniList({
                       )}
                     </td>
                     <td>
-                      <div style={{ fontSize: "0.8rem", color: "#e2e8f0" }}>{email}</div>
-                      {phone && <div style={{ fontSize: "0.73rem", color: "#94a3b8" }}>{phone}</div>}
+                      <div style={{ fontSize: "0.8rem", color: "#1e293b" }}>{email}</div>
+                      {phone && <div style={{ fontSize: "0.73rem", color: "#64748b" }}>{phone}</div>}
                     </td>
                     <td>
                       <div className="flex gap-xs">

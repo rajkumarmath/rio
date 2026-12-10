@@ -1,42 +1,35 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 :root {
-  /* Official REVA University Institutional Dark Theme */
-  --bg-color: #070d19;
-  --surface-color: #0e172a;
-  --surface-elevated: #16223a;
+  /* Official REVA University Light-Academic Flagship Theme */
+  --bg-color: #ffffff;
+  --bg-alt: #f8f9fa;
+  --surface-color: #ffffff;
+  --surface-elevated: #f3f4f6;
 
-  --text-primary: #f8fafc;
-  --text-secondary: #cbd5e1;
-  --text-muted: #94a3b8;
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --primary-color: #f8fafc;
-  --primary-light: #e2e8f0;
+  --primary-color: #1e293b; /* Deep Charcoal */
+  --primary-light: #334155;
 
-  /* Official REVA Signature Accents (Zero Purple/Indigo, Zero Green) */
-  --accent-color: #f37021;
-  --accent-bright: #f37021;
-  --accent-hover: #d95d14;
-  --reva-royal: #1e3a8a;
-  --reva-blue: #2563eb;
-  --accent-cyan: #38bdf8;
-  --accent-gold: #f59e0b;
+  /* Official REVA Saffron Orange & Academic Gold (Zero Purple/Indigo, Zero Blue Buttons, Zero Green) */
+  --accent-color: #e85d04;
+  --accent-bright: #e85d04;
+  --accent-hover: #c2410c;
+  --accent-gold: #d97706;
 
-  --reva-navy: #0e172a;
-  --reva-orange: #f37021;
-  --reva-gold: #f59e0b;
+  --border-color: #e5e7eb;
+  --border-strong: #d1d5db;
+  --border-subtle: #f1f5f9;
 
-  --border-color: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.16);
-  --border-subtle: rgba(255, 255, 255, 0.05);
+  /* Clean Academic Shadows */
+  --neu-flat: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --neu-flat-hover: 0 10px 25px rgba(15, 23, 42, 0.08), 0 4px 10px rgba(15, 23, 42, 0.04);
+  --neu-inset: inset 0 1px 3px rgba(15, 23, 42, 0.08);
+  --neu-inset-focus: 0 0 0 3px rgba(232, 93, 4, 0.18);
 
-  /* Elevated Shadows & REVA Orange Focus */
-  --neu-flat: 0 6px 24px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --neu-flat-hover: 0 14px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(243, 112, 33, 0.3);
-  --neu-inset: inset 0 2px 6px rgba(0, 0, 0, 0.5);
-  --neu-inset-focus: 0 0 0 3px rgba(243, 112, 33, 0.25);
-
-  /* Crisp Institutional Radii */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
@@ -68,18 +61,18 @@ body {
 }
 
 a {
-  color: #f37021;
+  color: #e85d04;
   text-decoration: none;
   transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
   font-weight: 500;
 }
 
 a:hover {
-  color: #fb923c;
+  color: #c2410c;
 }
 
 h1, h2, h3, h4, h5, h6 {
-  color: var(--text-primary);
+  color: #111827;
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.02em;
@@ -91,22 +84,22 @@ h1, h2, h3, h4, h5, h6 {
   padding: 0 var(--spacing-sm);
 }
 
-/* Dark REVA Navy Elevated Cards */
+/* Crisp White Academic Cards */
 .card {
-  background: var(--surface-color);
+  background: #ffffff;
   border-radius: var(--radius-lg);
   padding: var(--spacing-md);
   box-shadow: var(--neu-flat);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
-  border: 1px solid var(--border-color);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  border: 1px solid #e5e7eb;
 }
 
 .card:hover {
   box-shadow: var(--neu-flat-hover);
-  border-color: var(--border-strong);
+  border-color: #d1d5db;
 }
 
-/* Crisp Institutional Buttons (Zero Purple, Zero Green) */
+/* Institutional Buttons (REVA Saffron Orange & Deep Charcoal Only) */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -117,17 +110,17 @@ h1, h2, h3, h4, h5, h6 {
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
-  border: 1px solid var(--border-color);
+  border: 1px solid #d1d5db;
   font-size: 0.9rem;
-  background: var(--surface-elevated);
-  color: var(--text-primary);
+  background: #ffffff;
+  color: #1e293b;
   letter-spacing: 0.1px;
 }
 
 .btn:hover:not(:disabled) {
-  border-color: var(--border-strong);
-  background: #1e2d4a;
-  color: #ffffff;
+  border-color: #1e293b;
+  background: #f8f9fa;
+  color: #111827;
 }
 
 .btn:disabled {
@@ -140,79 +133,79 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #1e3a8a, #2563eb);
-  border-color: rgba(37, 99, 235, 0.55);
+  background: #1e293b;
+  border-color: #1e293b;
   color: #ffffff;
-  box-shadow: 0 2px 12px rgba(30, 58, 138, 0.4);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #172554, #1d4ed8);
-  border-color: #60a5fa;
+  background: #111827;
+  border-color: #111827;
   color: #ffffff;
 }
 
 .btn-accent {
-  background: #f37021;
+  background: #e85d04;
   color: #ffffff;
-  border-color: rgba(243, 112, 33, 0.65);
-  box-shadow: 0 2px 12px rgba(243, 112, 33, 0.32);
+  border-color: #e85d04;
+  box-shadow: 0 2px 8px rgba(232, 93, 4, 0.24);
 }
 
 .btn-accent:hover:not(:disabled) {
-  background: #d95d14;
-  border-color: #fb923c;
+  background: #c2410c;
+  border-color: #c2410c;
   color: #ffffff;
 }
 
 .btn-outline {
-  background: rgba(14, 23, 42, 0.85);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+  background: #ffffff;
+  border-color: #d1d5db;
+  color: #1e293b;
 }
 
 .btn-outline:hover:not(:disabled) {
-  border-color: #f37021;
-  color: #fb923c;
-  background: rgba(243, 112, 33, 0.1);
+  border-color: #e85d04;
+  color: #e85d04;
+  background: #fff7ed;
 }
 
 .input-field {
   width: 100%;
-  padding: 0.78rem 1rem;
-  background: #070d19;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 0.75rem 1rem;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
   border-radius: var(--radius-md);
   font-family: var(--font-family);
   font-size: 0.92rem;
-  color: var(--text-primary);
+  color: #111827;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .input-field:focus {
   outline: none;
-  border-color: #f37021;
+  border-color: #e85d04;
   box-shadow: var(--neu-inset-focus);
 }
 
 .input-field::placeholder {
-  color: #64748b;
+  color: #94a3b8;
 }
 
 select.input-field option {
-  background: #0e172a;
-  color: #f8fafc;
+  background: #ffffff;
+  color: #111827;
 }
 
 .tag {
   display: inline-block;
   padding: 0.22rem 0.6rem;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
   border-radius: var(--radius-sm);
   font-size: 0.75rem;
   font-weight: 600;
-  color: #cbd5e1;
+  color: #334155;
 }
 
 /* Layout Utilities */
@@ -262,53 +255,52 @@ select.input-field option {
 
 /* Utilities */
 .text-center { text-align: center; }
-.text-secondary { color: var(--text-muted); }
+.text-secondary { color: var(--text-secondary); }
 .font-semibold { font-weight: 600; }
 .text-sm { font-size: 0.875rem; }
 .text-xs { font-size: 0.75rem; }
 .block { display: block; }
 
-/* REVA Navy Header & Footer */
+/* Header & Charcoal Footer */
 header {
-  background-color: rgba(7, 13, 25, 0.88);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border-color);
+  background-color: #ffffff;
+  border-bottom: 1px solid #e5e7eb;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 footer {
-  background-color: #050912;
-  border-top: 1px solid var(--border-color);
-  color: var(--text-muted);
+  background-color: #1e293b;
+  border-top: 3px solid #e85d04;
+  color: #cbd5e1;
 }
 
-/* Dark Tables */
+/* Clean Light Tables */
 table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
-  border: 1px solid var(--border-color);
+  border: 1px solid #e5e7eb;
   border-radius: var(--radius-md);
   overflow: hidden;
-  background: var(--surface-color);
+  background: #ffffff;
 }
 
 th {
   padding: 0.85rem 1rem;
-  background: var(--surface-elevated);
-  color: #cbd5e1;
-  font-weight: 600;
+  background: #f8f9fa;
+  color: #1e293b;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   font-size: 0.74rem;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: 1px solid #e5e7eb;
 }
 
 td {
   padding: 0.85rem 1rem;
-  background: var(--surface-color);
-  color: #f1f5f9;
-  border-bottom: 1px solid var(--border-color);
+  background: #ffffff;
+  color: #1e293b;
+  border-bottom: 1px solid #f1f5f9;
   font-size: 0.88rem;
 }
 
@@ -317,42 +309,42 @@ tbody tr:last-child td {
 }
 
 tbody tr:hover td {
-  background: var(--surface-elevated);
+  background: #f8f9fa;
 }
 
 /* Circular Avatar Styles */
 .avatar-circle {
   border-radius: 50%;
   object-fit: cover;
-  border: 2.5px solid #f37021;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-  background-color: var(--surface-elevated);
+  border: 2.5px solid #e85d04;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  background-color: #f8f9fa;
   flex-shrink: 0;
 }
 
-/* Official REVA Institutional Badges (Saffron Orange, Royal Blue, Academic Gold) */
+/* Institutional Badges (Saffron Orange, Deep Charcoal, Academic Gold) */
 .badge-mentor {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 0.24rem 0.65rem;
-  background: rgba(243, 112, 33, 0.16);
-  border: 1px solid rgba(243, 112, 33, 0.48);
-  color: #fb923c;
+  padding: 0.22rem 0.6rem;
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #c2410c;
   font-size: 0.72rem;
   font-weight: 700;
   border-radius: var(--radius-sm);
-  letter-spacing: 0.3px;
+  letter-spacing: 0.25px;
 }
 
 .badge-claimed {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0.24rem 0.65rem;
-  background: rgba(37, 99, 235, 0.18);
-  border: 1px solid rgba(59, 130, 246, 0.48);
-  color: #93c5fd;
+  padding: 0.22rem 0.6rem;
+  background: #1e293b;
+  border: 1px solid #1e293b;
+  color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
   border-radius: var(--radius-sm);
@@ -361,12 +353,12 @@ tbody tr:hover td {
 .badge-reva-navy {
   display: inline-flex;
   align-items: center;
-  padding: 0.24rem 0.65rem;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.42);
-  color: #fbbf24;
+  padding: 0.22rem 0.6rem;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
   font-size: 0.72rem;
   font-weight: 700;
   border-radius: var(--radius-sm);
-  letter-spacing: 0.4px;
+  letter-spacing: 0.35px;
 }

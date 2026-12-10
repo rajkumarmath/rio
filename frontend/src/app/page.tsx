@@ -1,390 +1,593 @@
 import Link from "next/link";
-import Image from "next/image";
-import { getAnnouncements, getPlacementStats, Announcement, PlacementStats } from "@/lib/api";
+import { getPortalData, getPlacementStats, PlacementStats, PortalData } from "@/lib/api";
 
 export const instant = false;
 
-export default async function Home() {
-  let recentAnnouncements: Announcement[] = [];
+interface LeaderItem {
+  name: string;
+  designation: string;
+  role_tag: string;
+  message: string;
+}
+
+interface ServiceEntry {
+  title: string;
+  description: string;
+}
+
+interface ServiceGroup {
+  title: string;
+  subtitle: string;
+  items: ServiceEntry[];
+}
+
+interface EcosystemLink {
+  label: string;
+  description: string;
+  url: string;
+}
+
+export default async function HomePage() {
+  let portal: PortalData | null = null;
   let stats: PlacementStats | null = null;
 
-  try {
-    const [annData, statsData] = await Promise.all([
-      getAnnouncements(1, 3),
-      getPlacementStats(),
-    ]);
-    recentAnnouncements = annData.items || [];
-    stats = statsData;
-  } catch (error) {
-    console.error("Failed to load homepage data", error);
-  }
+  const [portalRes, statsRes] = await Promise.allSettled([
+    getPortalData(),
+    getPlacementStats(),
+  ]);
 
-  const registeredCount = stats?.total_alumni ?? 0;
-  const recruitingCount = stats?.top_companies?.length ?? 0;
-  const mentorsCount = stats?.mentors_count ?? 0;
+  if (portalRes.status === "fulfilled") portal = portalRes.value;
+  if (statsRes.status === "fulfilled") stats = statsRes.value;
+
+  const hero = (portal?.sections?.hero?.content_json ?? {}) as Record<string, string>;
+  const about = (portal?.sections?.about_reva?.content_json ?? {}) as Record<string, string>;
+  const leadership = (portal?.sections?.leadership?.content_json ?? {}) as { leaders?: LeaderItem[] };
+  const services = (portal?.sections?.services?.content_json ?? {}) as {
+    abroad_connect?: ServiceGroup;
+    alumni_assist?: ServiceGroup;
+    social_activity?: ServiceGroup;
+    ecosystem_links?: EcosystemLink[];
+  };
+
+  const events = portal?.events ?? [];
+  const conversations = portal?.conversations ?? [];
+
+  const headline = hero.headline || "Building Dreams. Designing Future. Connected Forever.";
+  const subheadline =
+    hero.subheadline ||
+    "The official institutional portal of the REVA University Alumni Association (RUAA), Rukmini Knowledge Park, Bengaluru. Discover verified graduate cohorts, placement analytics, mentorship, and career referrals.";
+  const bannerImage = hero.banner_image || "/reva_campus_main.jpg";
+
+  const leaders = leadership.leaders || [
+    {
+      name: "Dr. P. Shyama Raju",
+      designation: "Chancellor, REVA University",
+      role_tag: "Chief Patron, RUAA",
+      message:
+        "Our alumni carry the values of REVA University into global research laboratories, technology enterprises, and civic leadership. We warmly welcome every graduate to mentor students, post career opportunities, and celebrate alma mater milestones together at Rukmini Knowledge Park.",
+    },
+    {
+      name: "Mr. Umesh S. Raju",
+      designation: "Pro Chancellor, REVA University",
+      role_tag: "Patron, RUAA",
+      message:
+        "Sustained excellence comes from bridging classroom learning with real-world industry innovation. By strengthening our global REVA alumni network, we empower current cohorts with technical mentorship, startup incubation at REVA NEST, and international collaborations.",
+    },
+  ];
+
+  const ecosystemLinks = services.ecosystem_links || [
+    { label: "REVA University", description: "Official University Portal", url: "https://www.reva.edu.in" },
+    { label: "REVA NEST", description: "Technology Business Incubator", url: "https://www.revanest.com" },
+    { label: "RACE", description: "REVA Academy for Corporate Excellence", url: "https://race.reva.edu.in" },
+    { label: "REVA Online", description: "Online Degree & Executive Learning", url: "https://revaonline.in" },
+  ];
 
   return (
-    <div>
-      {/* 1. Full-Bleed Dark Navy Architectural Hero */}
-      <section className="container mb-lg" style={{ paddingTop: "0.75rem" }}>
-        <div
-          className="card"
-          style={{
-            padding: 0,
-            overflow: "hidden",
-            position: "relative",
-            minHeight: "480px",
-            borderRadius: "10px",
-            border: "1px solid rgba(255, 255, 255, 0.12)",
-            display: "flex",
-            alignItems: "center",
-          }}
-        >
-          <Image
-            src="/reva_campus_main.jpg"
-            alt="REVA University Rukmini Knowledge Park Campus"
-            fill
-            style={{ objectFit: "cover" }}
-            priority
-          />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              background:
-                "linear-gradient(105deg, rgba(7, 13, 25, 0.96) 0%, rgba(7, 13, 25, 0.86) 55%, rgba(14, 23, 42, 0.65) 100%)",
-            }}
-          />
-
-          <div style={{ position: "relative", zIndex: 2, padding: "3.5rem 2.5rem", maxWidth: "820px" }}>
-            <div className="flex items-center gap-xs mb-md" style={{ flexWrap: "wrap" }}>
-              <span className="badge-reva-navy">REVA UNIVERSITY &bull; EST. 2012</span>
+    <div style={{ background: "#ffffff", color: "#1e293b" }}>
+      {/* 1. Architectural Hero Banner */}
+      <section
+        style={{
+          position: "relative",
+          minHeight: "520px",
+          display: "flex",
+          alignItems: "center",
+          backgroundImage: `linear-gradient(100deg, rgba(17, 24, 39, 0.92) 0%, rgba(17, 24, 39, 0.78) 55%, rgba(17, 24, 39, 0.55) 100%), url('${bannerImage}')`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          borderBottom: "4px solid #e85d04",
+        }}
+      >
+        <div className="container" style={{ padding: "64px 24px", position: "relative", zIndex: 2 }}>
+          <div style={{ maxWidth: "760px" }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginBottom: "22px" }}>
               <span
                 style={{
-                  padding: "0.24rem 0.65rem",
+                  padding: "5px 12px",
                   borderRadius: "4px",
-                  background: "rgba(245, 158, 11, 0.16)",
-                  border: "1px solid rgba(245, 158, 11, 0.45)",
-                  color: "#fbbf24",
-                  fontSize: "0.72rem",
+                  background: "#e85d04",
+                  color: "#ffffff",
+                  fontSize: "0.75rem",
                   fontWeight: 700,
+                  letterSpacing: "0.06em",
+                  textTransform: "uppercase",
                 }}
               >
-                NAAC A+ ACCREDITED
+                {hero.badge_primary || "REVA UNIVERSITY • ACT 2012"}
               </span>
-              <span className="badge-mentor">35,000+ GLOBAL ALUMNI</span>
+              <span
+                style={{
+                  padding: "5px 12px",
+                  borderRadius: "4px",
+                  background: "rgba(217, 119, 6, 0.22)",
+                  border: "1px solid rgba(245, 158, 11, 0.55)",
+                  color: "#fcd34d",
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                  letterSpacing: "0.05em",
+                  textTransform: "uppercase",
+                }}
+              >
+                {hero.badge_secondary || "NAAC A+ ACCREDITED"}
+              </span>
+              <span
+                style={{
+                  padding: "5px 12px",
+                  borderRadius: "4px",
+                  background: "rgba(255, 255, 255, 0.12)",
+                  border: "1px solid rgba(255, 255, 255, 0.25)",
+                  color: "#f8fafc",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                  letterSpacing: "0.04em",
+                  textTransform: "uppercase",
+                }}
+              >
+                {hero.badge_tertiary || "35,000+ GLOBAL ALUMNI"}
+              </span>
             </div>
 
-            <h1 style={{ fontSize: "3.1rem", color: "#f8fafc", lineHeight: 1.14, marginBottom: "1rem" }}>
-              Building Dreams. Designing Future.{" "}
-              <span style={{ color: "#f37021" }}>Connected Forever.</span>
+            <h1
+              style={{
+                fontFamily: "var(--font-serif)",
+                fontSize: "clamp(2.1rem, 4.5vw, 3.35rem)",
+                fontWeight: 700,
+                lineHeight: 1.12,
+                color: "#ffffff",
+                marginBottom: "18px",
+                letterSpacing: "-0.02em",
+              }}
+            >
+              {headline}
             </h1>
 
-            <p style={{ color: "#cbd5e1", fontSize: "1.08rem", lineHeight: 1.65, maxWidth: "660px" }}>
-              Official institutional network of REVA University Alumni Association (RUAA) at Rukmini Knowledge Park, Bengaluru. Explore verified cohorts, placement insights, topic mentors, and alumni referrals.
+            <p
+              style={{
+                fontSize: "1.06rem",
+                lineHeight: 1.65,
+                color: "#e2e8f0",
+                marginBottom: "30px",
+                maxWidth: "660px",
+              }}
+            >
+              {subheadline}
             </p>
 
-            <div className="flex gap-sm mt-lg" style={{ flexWrap: "wrap" }}>
-              <Link
-                href="/alumni"
-                className="btn btn-accent"
-                style={{ padding: "0.85rem 1.75rem", fontSize: "0.96rem" }}
-              >
-                Explore Alumni Directory →
-              </Link>
-              <Link
-                href="/analytics"
-                className="btn btn-primary"
-                style={{ padding: "0.85rem 1.65rem", fontSize: "0.96rem" }}
-              >
-                Placement Analytics
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "14px" }}>
+              <Link href="/alumni" className="btn btn-accent" style={{ padding: "12px 24px", fontSize: "0.95rem" }}>
+                Explore Alumni Directory
               </Link>
               <Link
                 href="/claim-profile"
-                className="btn btn-outline"
+                className="btn"
                 style={{
-                  padding: "0.85rem 1.65rem",
-                  fontSize: "0.96rem",
-                  background: "rgba(14, 23, 42, 0.72)",
-                  backdropFilter: "blur(8px)",
+                  padding: "12px 24px",
+                  fontSize: "0.95rem",
+                  background: "#ffffff",
+                  color: "#1e293b",
+                  border: "1px solid #ffffff",
+                  fontWeight: 600,
                 }}
               >
                 Claim Profile via SRN
               </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Live Institutional Impact Strip */}
-      <section className="container mb-lg">
-        <div
-          className="grid gap-md"
-          style={{ gridTemplateColumns: "repeat(auto-fit, minmax(185px, 1fr))" }}
-        >
-          {[
-            { value: "35,000+", label: "Alumni Worldwide", accent: "#f37021" },
-            { value: "15,000+", label: "Campus Students", accent: "#f59e0b" },
-            { value: "49+ / 28+", label: "UG & PG Programs", accent: "#38bdf8" },
-            { value: String(registeredCount), label: "Registered Graduates (Live)", accent: "#f8fafc" },
-            { value: String(recruitingCount), label: "Recruiting Companies (Live)", accent: "#fb923c" },
-            { value: String(mentorsCount), label: "Active Mentors (Live)", accent: "#93c5fd" },
-          ].map((kpi) => (
-            <div
-              key={kpi.label}
-              className="card"
-              style={{
-                padding: "1.25rem",
-                background: "#0e172a",
-                border: "1px solid rgba(255, 255, 255, 0.08)",
-              }}
-            >
-              <div style={{ fontSize: "1.75rem", fontWeight: 800, color: kpi.accent, lineHeight: 1.15 }}>
-                {kpi.value}
-              </div>
-              <div className="text-xs font-semibold mt-xs" style={{ color: "#94a3b8" }}>
-                {kpi.label}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* 3. Leadership Desk Section */}
-      <section className="container mb-lg">
-        <div className="mb-md">
-          <span className="badge-reva-navy mb-xs">INSTITUTIONAL VISION</span>
-          <h2 style={{ fontSize: "1.8rem", marginTop: "0.35rem" }}>From the Leadership Desk</h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-md">
-          <div className="card" style={{ padding: "1.75rem", background: "#0e172a" }}>
-            <div className="flex items-center justify-between mb-sm" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-              <div>
-                <h3 style={{ fontSize: "1.2rem", color: "#f8fafc", margin: 0 }}>Dr. P. Shyama Raju</h3>
-                <span className="text-xs font-semibold" style={{ color: "#f37021" }}>
-                  Hon&apos;ble Chancellor, REVA University &bull; Chief Patron, RUAA
-                </span>
-              </div>
-              <span className="badge-reva-navy">CHANCELLOR&apos;S DESK</span>
-            </div>
-            <p className="text-sm" style={{ color: "#cbd5e1", lineHeight: 1.7 }}>
-              &ldquo;Our alumni are the true ambassadors of REVA University&apos;s commitment to academic rigor, ethical leadership, and social impact. Through RUAA and AlumniSphere, every graduate continues to shape the next generation of engineers, researchers, and nation-builders.&rdquo;
-            </p>
-          </div>
-
-          <div className="card" style={{ padding: "1.75rem", background: "#0e172a" }}>
-            <div className="flex items-center justify-between mb-sm" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-              <div>
-                <h3 style={{ fontSize: "1.2rem", color: "#f8fafc", margin: 0 }}>Mr. Umesh S. Raju</h3>
-                <span className="text-xs font-semibold" style={{ color: "#f59e0b" }}>
-                  Pro Chancellor, REVA University &bull; Patron, RUAA
-                </span>
-              </div>
-              <span className="badge-claimed">PRO CHANCELLOR&apos;S DESK</span>
-            </div>
-            <p className="text-sm" style={{ color: "#cbd5e1", lineHeight: 1.7 }}>
-              &ldquo;Innovation thrives when classroom curiosity meets real-world industry mastery. This digital ecosystem strengthens lifelong bonds between our global alumni chapters, startups at REVA NEST, and students preparing for careers worldwide.&rdquo;
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. REVA Ecosystem & Social Impact Bento Grid */}
-      <section className="container mb-lg">
-        <div className="mb-md">
-          <span className="badge-mentor mb-xs">ALUMNI SERVICES &amp; IMPACT</span>
-          <h2 style={{ fontSize: "1.8rem", marginTop: "0.35rem" }}>REVA Ecosystem &amp; Social Impact</h2>
-        </div>
-
-        <div className="grid grid-cols-2 gap-md">
-          {/* Card 1: Alumni Assist */}
-          <div className="card flex flex-col justify-between" style={{ padding: "1.75rem", background: "#0e172a" }}>
-            <div>
-              <span className="badge-reva-navy mb-xs">01 &bull; INSTITUTIONAL DESK</span>
-              <h3 style={{ fontSize: "1.25rem", marginTop: "0.35rem", color: "#f8fafc" }}>Alumni Assist</h3>
-              <p className="text-sm mt-xs" style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-                Single-window administrative support for Official Academic Transcripts, Transfer Certificate (TC), Migration Certificate, WES attestation, and Campus Guest House Accommodation.
-              </p>
-            </div>
-            <div className="mt-md pt-xs" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-              <Link href="/services" className="text-sm font-semibold" style={{ color: "#f37021" }}>
-                Request Certificates &amp; Guest Pass →
-              </Link>
-            </div>
-          </div>
-
-          {/* Card 2: Abroad Connect */}
-          <div className="card flex flex-col justify-between" style={{ padding: "1.75rem", background: "#0e172a" }}>
-            <div>
-              <span className="badge-claimed mb-xs">02 &bull; GLOBAL CHAPTERS</span>
-              <h3 style={{ fontSize: "1.25rem", marginTop: "0.35rem", color: "#f8fafc" }}>Abroad Connect</h3>
-              <p className="text-sm mt-xs" style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-                Higher Studies Referrals, international university SOP/LOR guidance, and active regional chapters across the US, UK, Germany, UAE, and Singapore.
-              </p>
-            </div>
-            <div className="mt-md pt-xs" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-              <Link href="/association" className="text-sm font-semibold" style={{ color: "#93c5fd" }}>
-                Explore Global Chapters &amp; RUAA →
-              </Link>
-            </div>
-          </div>
-
-          {/* Card 3: Social & Student Impact */}
-          <div className="card flex flex-col justify-between" style={{ padding: "1.75rem", background: "#0e172a" }}>
-            <div>
-              <span className="badge-mentor mb-xs">03 &bull; GIVING BACK</span>
-              <h3 style={{ fontSize: "1.25rem", marginTop: "0.35rem", color: "#f8fafc" }}>Social &amp; Student Impact</h3>
-              <p className="text-sm mt-xs" style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-                Alumni Book Bank, Student Project Funding &amp; Best Project Awards, the prestigious RUAA Endowment Gold Medal, and Abhivriddhi community volunteering.
-              </p>
-            </div>
-            <div className="mt-md pt-xs" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-              <Link href="/mentorship" className="text-sm font-semibold" style={{ color: "#f37021" }}>
-                Join Mentorship &amp; Abhivriddhi →
-              </Link>
-            </div>
-          </div>
-
-          {/* Card 4: REVA Innovation Ecosystem */}
-          <div className="card flex flex-col justify-between" style={{ padding: "1.75rem", background: "#0e172a" }}>
-            <div>
-              <span className="badge-reva-navy mb-xs">04 &bull; UNIVERSITY PORTALS</span>
-              <h3 style={{ fontSize: "1.25rem", marginTop: "0.35rem", color: "#f8fafc" }}>REVA Innovation Ecosystem</h3>
-              <p className="text-sm mt-xs" style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-                Direct gateways to university centers of excellence, startup incubation, corporate upskilling, and distance education.
-              </p>
-              <div className="flex gap-xs mt-sm" style={{ flexWrap: "wrap" }}>
-                {[
-                  { label: "REVA University", href: "https://www.reva.edu.in" },
-                  { label: "REVA NEST", href: "https://www.revanest.com" },
-                  { label: "RACE", href: "https://race.reva.edu.in" },
-                  { label: "REVA Online", href: "https://revaonline.in" },
-                ].map((eco) => (
-                  <a
-                    key={eco.label}
-                    href={eco.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="tag"
-                    style={{ color: "#fbbf24", borderColor: "rgba(245, 158, 11, 0.35)" }}
-                  >
-                    {eco.label} ↗
-                  </a>
-                ))}
-              </div>
-            </div>
-            <div className="mt-md pt-xs" style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
-              <Link href="/referrals" className="text-sm font-semibold" style={{ color: "#fbbf24" }}>
-                Explore Hiring &amp; Referrals Board →
+              <Link
+                href="/analytics"
+                className="btn"
+                style={{
+                  padding: "12px 22px",
+                  fontSize: "0.95rem",
+                  background: "transparent",
+                  color: "#ffffff",
+                  border: "1px solid rgba(255,255,255,0.4)",
+                  fontWeight: 600,
+                }}
+              >
+                Placement Analytics
               </Link>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 5. Alumni Conversations & Campus Events Preview */}
-      <section className="container mb-lg">
-        <div className="grid grid-cols-2 gap-lg">
-          {/* Alumni Conversations */}
-          <div>
-            <div className="flex justify-between items-center mb-md">
-              <div>
-                <span className="badge-claimed mb-xs">ALUMNI CONVERSATIONS</span>
-                <h2 style={{ fontSize: "1.5rem", marginTop: "0.25rem" }}>Voices from Our Graduates</h2>
+      {/* 2. Institutional Scale & Live Cohort Strip */}
+      <section style={{ background: "#f8f9fa", borderBottom: "1px solid #e5e7eb", padding: "32px 0" }}>
+        <div className="container">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))",
+              gap: "16px",
+            }}
+          >
+            <div className="card" style={{ padding: "20px", borderTop: "3px solid #e85d04" }}>
+              <div style={{ fontSize: "1.65rem", fontWeight: 700, color: "#1e293b", fontFamily: "var(--font-serif)" }}>
+                {about.alumni_count || "35,000+"}
               </div>
-              <Link href="/achievers" className="text-sm font-semibold" style={{ color: "#93c5fd" }}>
-                Hall of Fame →
-              </Link>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", marginTop: "4px" }}>
+                Global Alumni Network
+              </div>
             </div>
 
-            <div className="flex flex-col gap-md">
-              <div className="card" style={{ padding: "1.4rem", background: "#0e172a" }}>
-                <p className="text-sm" style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-                  &ldquo;My years at Rukmini Knowledge Park and guidance from REVA faculty shaped how I architect distributed cloud systems today. Mentoring juniors through AlumniSphere is deeply fulfilling.&rdquo;
-                </p>
-                <div className="mt-sm text-xs font-semibold" style={{ color: "#f37021" }}>
-                  School of Computing &bull; Cloud Infrastructure Graduate
+            <div className="card" style={{ padding: "20px", borderTop: "3px solid #1e293b" }}>
+              <div style={{ fontSize: "1.65rem", fontWeight: 700, color: "#1e293b", fontFamily: "var(--font-serif)" }}>
+                {about.students_count || "15,000+"}
+              </div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", marginTop: "4px" }}>
+                Active Scholars on Campus
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: "20px", borderTop: "3px solid #d97706" }}>
+              <div style={{ fontSize: "1.65rem", fontWeight: 700, color: "#1e293b", fontFamily: "var(--font-serif)" }}>
+                {stats ? stats.total_alumni : "2026 Cohort"}
+              </div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", marginTop: "4px" }}>
+                {stats ? "Verified Directory Profiles" : "School of Engineering"}
+              </div>
+            </div>
+
+            <div className="card" style={{ padding: "20px", borderTop: "3px solid #e85d04" }}>
+              <div style={{ fontSize: "1.65rem", fontWeight: 700, color: "#e85d04", fontFamily: "var(--font-serif)" }}>
+                {stats ? `${stats.placement_percentage}%` : "NAAC A+"}
+              </div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", marginTop: "4px" }}>
+                {stats ? `${stats.total_placed} Placed • ${stats.top_companies?.length || 0} Recruiters` : "Accredited Institution"}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. About REVA & Leadership Desk */}
+      <section style={{ padding: "64px 0", background: "#ffffff" }}>
+        <div className="container">
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+              gap: "40px",
+              alignItems: "start",
+            }}
+          >
+            <div>
+              <span
+                style={{
+                  color: "#e85d04",
+                  fontSize: "0.78rem",
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.08em",
+                }}
+              >
+                Rukmini Knowledge Park • Bengaluru
+              </span>
+              <h2
+                style={{
+                  fontFamily: "var(--font-serif)",
+                  fontSize: "2rem",
+                  fontWeight: 700,
+                  color: "#1e293b",
+                  marginTop: "6px",
+                  marginBottom: "16px",
+                }}
+              >
+                REVA University Alumni Association
+              </h2>
+              <p style={{ color: "#475569", lineHeight: 1.75, fontSize: "0.98rem", marginBottom: "16px" }}>
+                {about.university_overview ||
+                  "Established under the REVA University Act 2012, REVA University is recognized by UGC, approved by AICTE, and accredited with NAAC A+. Operating on CBCS and CAGP frameworks across a 45-acre campus in Yelahanka, Bengaluru."}
+              </p>
+              <p style={{ color: "#475569", lineHeight: 1.75, fontSize: "0.98rem", marginBottom: "24px" }}>
+                {about.alumni_community_overview ||
+                  "RUAA connects over 35,000 graduates globally with current students for mentorship, referrals, academic services, and institutional impact."}
+              </p>
+
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "1fr 1fr",
+                  gap: "12px",
+                  padding: "16px",
+                  background: "#f8f9fa",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: "8px",
+                  marginBottom: "24px",
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 600 }}>UNDERGRADUATE</div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#1e293b" }}>
+                    {about.ug_programs || "49 Full-Time UG Programs"}
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "0.75rem", color: "#64748b", fontWeight: 600 }}>POSTGRADUATE</div>
+                  <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "#1e293b" }}>
+                    {about.pg_programs || "28 Full-Time & 2 Part-Time PG"}
+                  </div>
                 </div>
               </div>
 
-              <div className="card" style={{ padding: "1.4rem", background: "#0e172a" }}>
-                <p className="text-sm" style={{ color: "#cbd5e1", lineHeight: 1.6 }}>
-                  &ldquo;RUAA chapters and peer referrals create a real career bridge between graduating cohorts and global engineering teams.&rdquo;
+              <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+                <Link href="/about" className="btn btn-primary">
+                  Read About REVA & RUAA
+                </Link>
+                <Link href="/contact" className="btn btn-outline">
+                  University Contacts
+                </Link>
+              </div>
+            </div>
+
+            <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+              <div style={{ borderLeft: "4px solid #e85d04", paddingLeft: "14px", marginBottom: "4px" }}>
+                <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.35rem", fontWeight: 700, color: "#1e293b" }}>
+                  From the Leadership Desk
+                </h3>
+                <p style={{ fontSize: "0.86rem", color: "#64748b" }}>
+                  Institutional leadership vision for the global REVA alumni fraternity
                 </p>
-                <div className="mt-sm text-xs font-semibold" style={{ color: "#fbbf24" }}>
-                  REVA AI&amp;DS &amp; Engineering Alumni Cohort
-                </div>
               </div>
-            </div>
-          </div>
 
-          {/* Upcoming Campus Events & Updates */}
-          <div>
-            <div className="flex justify-between items-center mb-md">
-              <div>
-                <span className="badge-mentor mb-xs">EVENTS &amp; BULLETINS</span>
-                <h2 style={{ fontSize: "1.5rem", marginTop: "0.25rem" }}>Campus Talks &amp; Reunions</h2>
-              </div>
-              <Link href="/announcements" className="text-sm font-semibold" style={{ color: "#f37021" }}>
-                All Updates →
-              </Link>
-            </div>
-
-            <div className="card mb-md" style={{ padding: 0, overflow: "hidden", background: "#0e172a" }}>
-              <div style={{ position: "relative", height: "165px", width: "100%" }}>
-                <Image
-                  src="/ruaa_meet.jpg"
-                  alt="REVA University Alumni Association Grand Alumni Meet"
-                  fill
-                  style={{ objectFit: "cover" }}
-                />
+              {leaders.map((leader, idx) => (
                 <div
+                  key={idx}
+                  className="card"
                   style={{
-                    position: "absolute",
-                    inset: 0,
-                    background: "linear-gradient(to top, rgba(7, 13, 25, 0.94) 0%, transparent 100%)",
-                    padding: "1rem 1.25rem",
-                    display: "flex",
-                    flexDirection: "column",
-                    justifyContent: "flex-end",
+                    padding: "22px",
+                    background: "#ffffff",
+                    borderLeft: idx === 0 ? "4px solid #e85d04" : "4px solid #d97706",
                   }}
                 >
-                  <div className="text-xs font-semibold" style={{ color: "#f37021" }}>
-                    RUAA FLAGSHIP CONVENTION
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px", marginBottom: "10px", flexWrap: "wrap" }}>
+                    <div>
+                      <h4 style={{ fontSize: "1.08rem", fontWeight: 700, color: "#1e293b" }}>{leader.name}</h4>
+                      <div style={{ fontSize: "0.84rem", fontWeight: 600, color: "#e85d04" }}>{leader.designation}</div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                        padding: "3px 8px",
+                        borderRadius: "4px",
+                        background: "#fff7ed",
+                        color: "#c2410c",
+                        border: "1px solid #fed7aa",
+                      }}
+                    >
+                      {leader.role_tag}
+                    </span>
                   </div>
-                  <div style={{ fontWeight: 700, color: "#ffffff", fontSize: "1.05rem" }}>
-                    Grand Alumni Meet &amp; Homecoming
-                  </div>
+                  <p style={{ fontSize: "0.9rem", color: "#475569", lineHeight: 1.65 }}>
+                    &ldquo;{leader.message}&rdquo;
+                  </p>
                 </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Official Alumni Services & REVA Ecosystem Grid */}
+      <section style={{ padding: "64px 0", background: "#f8f9fa", borderTop: "1px solid #e5e7eb", borderBottom: "1px solid #e5e7eb" }}>
+        <div className="container">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: "16px", marginBottom: "32px" }}>
+            <div>
+              <span style={{ color: "#e85d04", fontSize: "0.78rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                Institutional Services
+              </span>
+              <h2 style={{ fontFamily: "var(--font-serif)", fontSize: "1.9rem", fontWeight: 700, color: "#1e293b", marginTop: "4px" }}>
+                Alumni Services & Social Initiatives
+              </h2>
+            </div>
+            <Link href="/services" className="btn btn-outline" style={{ fontSize: "0.88rem" }}>
+              View All Alumni Services
+            </Link>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: "20px", marginBottom: "32px" }}>
+            {[
+              { group: services.alumni_assist, accent: "#e85d04", fallbackTitle: "Alumni Assist" },
+              { group: services.abroad_connect, accent: "#1e293b", fallbackTitle: "Abroad Connect" },
+              { group: services.social_activity, accent: "#d97706", fallbackTitle: "Social Activity & Giving Back" },
+            ].map((block, index) => (
+              <div key={index} className="card" style={{ padding: "24px", borderTop: `3px solid ${block.accent}` }}>
+                <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.25rem", fontWeight: 700, color: "#1e293b", marginBottom: "4px" }}>
+                  {block.group?.title || block.fallbackTitle}
+                </h3>
+                <p style={{ fontSize: "0.84rem", color: "#64748b", marginBottom: "16px" }}>
+                  {block.group?.subtitle || "Official REVA University Alumni Office"}
+                </p>
+                <ul style={{ listStyle: "none", display: "flex", flexDirection: "column", gap: "12px" }}>
+                  {(block.group?.items || []).slice(0, 4).map((item, i) => (
+                    <li key={i} style={{ borderBottom: "1px solid #f1f5f9", paddingBottom: "10px" }}>
+                      <div style={{ fontSize: "0.9rem", fontWeight: 600, color: "#1e293b" }}>{item.title}</div>
+                      <div style={{ fontSize: "0.82rem", color: "#64748b", lineHeight: 1.45, marginTop: "2px" }}>
+                        {item.description}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+
+          {/* REVA Ecosystem Direct Links */}
+          <div className="card" style={{ padding: "24px", background: "#ffffff" }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#e85d04", textTransform: "uppercase", letterSpacing: "0.06em", marginBottom: "14px" }}>
+              Direct Me To — REVA Innovation & Learning Ecosystem
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "14px" }}>
+              {ecosystemLinks.map((eco, idx) => (
+                <a
+                  key={idx}
+                  href={eco.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: "block",
+                    padding: "14px 16px",
+                    borderRadius: "8px",
+                    border: "1px solid #e5e7eb",
+                    background: "#f8f9fa",
+                    color: "#1e293b",
+                    textDecoration: "none",
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: "0.95rem", color: "#1e293b", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span>{eco.label}</span>
+                    <span style={{ color: "#e85d04", fontSize: "0.85rem" }}>&rarr;</span>
+                  </div>
+                  <div style={{ fontSize: "0.8rem", color: "#64748b", marginTop: "3px" }}>{eco.description}</div>
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Campus Events & Alumni Conversations */}
+      <section style={{ padding: "64px 0", background: "#ffffff" }}>
+        <div className="container">
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "36px" }}>
+            {/* Events Column */}
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+                <div>
+                  <span style={{ color: "#e85d04", fontSize: "0.78rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                    RUAA Calendar
+                  </span>
+                  <h2 style={{ fontFamily: "var(--font-serif)", fontSize: "1.65rem", fontWeight: 700, color: "#1e293b", marginTop: "2px" }}>
+                    Campus Events & Reports
+                  </h2>
+                </div>
+                <Link href="/announcements" style={{ fontSize: "0.86rem", fontWeight: 600, color: "#e85d04" }}>
+                  All Updates &rarr;
+                </Link>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                {events.length > 0 ? (
+                  events.slice(0, 4).map((ev) => (
+                    <div key={ev.id} className="card" style={{ padding: "18px 20px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "6px" }}>
+                        <span
+                          style={{
+                            fontSize: "0.72rem",
+                            fontWeight: 700,
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            background: "#fff7ed",
+                            color: "#c2410c",
+                            border: "1px solid #fed7aa",
+                          }}
+                        >
+                          {ev.category}
+                        </span>
+                        <span style={{ fontSize: "0.8rem", color: "#64748b", fontWeight: 500 }}>{ev.event_date}</span>
+                      </div>
+                      <h3 style={{ fontSize: "1.02rem", fontWeight: 700, color: "#1e293b", marginBottom: "6px" }}>{ev.title}</h3>
+                      <p style={{ fontSize: "0.88rem", color: "#475569", lineHeight: 1.55 }}>{ev.summary}</p>
+                    </div>
+                  ))
+                ) : (
+                  <div className="card" style={{ padding: "24px", color: "#64748b", fontSize: "0.9rem" }}>
+                    Upcoming alumni events and campus induction reports will appear here.
+                  </div>
+                )}
               </div>
             </div>
 
-            {recentAnnouncements.length > 0 ? (
-              <div className="flex flex-col gap-sm">
-                {recentAnnouncements.map((ann) => (
-                  <Link
-                    key={ann.id}
-                    href={`/announcements/${ann.id}`}
-                    className="card"
-                    style={{ padding: "1rem 1.25rem", background: "#0e172a", display: "block" }}
-                  >
-                    <div className="flex justify-between items-center gap-sm">
-                      <span className="font-semibold text-sm" style={{ color: "#f8fafc" }}>
-                        {ann.title}
-                      </span>
-                      <span className="text-xs" style={{ color: "#f37021", whiteSpace: "nowrap" }}>
-                        Read →
-                      </span>
+            {/* Alumni Conversations Column */}
+            <div>
+              <div style={{ marginBottom: "20px" }}>
+                <span style={{ color: "#d97706", fontSize: "0.78rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em" }}>
+                  Voices of REVA
+                </span>
+                <h2 style={{ fontFamily: "var(--font-serif)", fontSize: "1.65rem", fontWeight: 700, color: "#1e293b", marginTop: "2px" }}>
+                  Alumni Conversations
+                </h2>
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                {conversations.length > 0 ? (
+                  conversations.slice(0, 4).map((conv) => (
+                    <div
+                      key={conv.id}
+                      className="card"
+                      style={{ padding: "20px", background: "#f8f9fa", borderLeft: "3px solid #d97706" }}
+                    >
+                      <p style={{ fontSize: "0.92rem", color: "#334155", lineHeight: 1.65, marginBottom: "12px" }}>
+                        &ldquo;{conv.quote}&rdquo;
+                      </p>
+                      <div style={{ fontSize: "0.92rem", fontWeight: 700, color: "#1e293b" }}>{conv.author_name}</div>
+                      <div style={{ fontSize: "0.8rem", color: "#64748b" }}>{conv.batch_and_degree}</div>
                     </div>
-                  </Link>
-                ))}
+                  ))
+                ) : (
+                  <div className="card" style={{ padding: "24px", color: "#64748b", fontSize: "0.9rem" }}>
+                    Graduate reflections and alumni testimonials are published here.
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="card text-sm text-secondary" style={{ padding: "1rem 1.25rem" }}>
-                Explore upcoming RUAA alumni talks and chapter reunions on the Announcements page.
-              </div>
-            )}
+            </div>
+          </div>
+
+          {/* Quick Engagement Strip */}
+          <div
+            style={{
+              marginTop: "48px",
+              padding: "28px 32px",
+              borderRadius: "8px",
+              background: "#1e293b",
+              color: "#ffffff",
+              display: "flex",
+              flexWrap: "wrap",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "20px",
+              borderBottom: "4px solid #e85d04",
+            }}
+          >
+            <div>
+              <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.35rem", fontWeight: 700, color: "#ffffff", marginBottom: "4px" }}>
+                Connect with Mentors & Career Referrals
+              </h3>
+              <p style={{ fontSize: "0.9rem", color: "#cbd5e1" }}>
+                Browse graduates mentoring on AI/ML, Cloud, and Placements, or explore verified job openings.
+              </p>
+            </div>
+            <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+              <Link href="/mentorship" className="btn btn-accent">
+                Find a Mentor
+              </Link>
+              <Link
+                href="/referrals"
+                className="btn"
+                style={{ background: "#ffffff", color: "#1e293b", border: "1px solid #ffffff", fontWeight: 600 }}
+              >
+                Job & Referral Board
+              </Link>
+            </div>
           </div>
         </div>
       </section>

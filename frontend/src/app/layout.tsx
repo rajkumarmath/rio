@@ -74,52 +74,52 @@ export default function RootLayout({
           {children}
         </main>
 
-        <footer style={{ padding: "2.25rem 0", marginTop: "auto", borderTop: "1px solid var(--border-color)" }}>
+        <footer style={{ padding: "2.5rem 0", marginTop: "auto" }}>
           <div className="container flex flex-col items-center gap-xs text-center">
             <div className="flex items-center gap-xs mb-xs" style={{ flexWrap: "wrap", justifyContent: "center" }}>
               <span className="badge-reva-navy">NAAC A+ ACCREDITED</span>
               <span className="badge-mentor">35,000+ GLOBAL ALUMNI</span>
-              <span className="badge-claimed">RUAA OFFICIAL PORTAL</span>
             </div>
 
-            <p style={{ fontWeight: 700, color: "#f8fafc", fontSize: "0.98rem" }}>
+            <p style={{ fontWeight: 700, color: "#ffffff", fontSize: "1rem" }}>
               &copy; 2026 REVA UNIVERSITY &bull; REVA University Alumni Association (RUAA)
             </p>
-            <p className="text-sm" style={{ color: "#cbd5e1" }}>
-              Rukmini Knowledge Park, Kattigenahalli, Yelahanka, Bengaluru, Karnataka, India - 560064
+            <p className="text-sm" style={{ color: "#e2e8f0" }}>
+              Rukmini Knowledge Park, Kattigenahalli, Yelahanka, Bengaluru - 560064, Karnataka, India
             </p>
-            <p className="text-xs" style={{ color: "#94a3b8" }}>
-              Support: <a href="mailto:alumni@reva.edu.in" style={{ color: "#f37021" }}>alumni@reva.edu.in</a> &bull;{" "}
-              <a href="mailto:support@reva.edu.in" style={{ color: "#38bdf8" }}>support@reva.edu.in</a> &bull; Govt. of Karnataka Act No. 13 of 2013
+            <p className="text-xs" style={{ color: "#cbd5e1" }}>
+              Phone: +91-90211 90211 / 080-46966966 &bull;{" "}
+              <a href="mailto:alumni@reva.edu.in" style={{ color: "#fb923c" }}>alumni@reva.edu.in</a> &bull;{" "}
+              <a href="mailto:support@reva.edu.in" style={{ color: "#fb923c" }}>support@reva.edu.in</a>
             </p>
 
             <div
               className="flex items-center justify-center gap-md mt-sm pt-xs"
               style={{
-                borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+                borderTop: "1px solid rgba(255, 255, 255, 0.14)",
                 width: "100%",
-                maxWidth: "620px",
+                maxWidth: "660px",
                 flexWrap: "wrap",
               }}
             >
-              <Link href="/privacy" className="text-xs" style={{ color: "#94a3b8" }}>
-                Privacy Policy
+              <Link href="/about" className="text-xs" style={{ color: "#cbd5e1" }}>
+                About Us
               </Link>
-              <span style={{ color: "#334155" }}>&bull;</span>
-              <Link href="/terms" className="text-xs" style={{ color: "#94a3b8" }}>
-                Terms &amp; Conditions
+              <span style={{ color: "#64748b" }}>&bull;</span>
+              <Link href="/contact" className="text-xs" style={{ color: "#cbd5e1" }}>
+                Contact Us
               </Link>
-              <span style={{ color: "#334155" }}>&bull;</span>
-              <Link href="/association" className="text-xs" style={{ color: "#94a3b8" }}>
-                About RUAA
-              </Link>
-              <span style={{ color: "#334155" }}>&bull;</span>
-              <Link href="/services" className="text-xs" style={{ color: "#94a3b8" }}>
+              <span style={{ color: "#64748b" }}>&bull;</span>
+              <Link href="/services" className="text-xs" style={{ color: "#cbd5e1" }}>
                 Alumni Assist &amp; Services
               </Link>
-              <span style={{ color: "#334155" }}>&bull;</span>
-              <Link href="/analytics" className="text-xs" style={{ color: "#94a3b8" }}>
-                Placement Analytics
+              <span style={{ color: "#64748b" }}>&bull;</span>
+              <Link href="/privacy" className="text-xs" style={{ color: "#cbd5e1" }}>
+                Privacy Policy
+              </Link>
+              <span style={{ color: "#64748b" }}>&bull;</span>
+              <Link href="/terms" className="text-xs" style={{ color: "#cbd5e1" }}>
+                Terms &amp; Conditions
               </Link>
             </div>
           </div>

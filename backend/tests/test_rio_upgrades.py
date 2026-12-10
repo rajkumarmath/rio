@@ -347,3 +347,74 @@ def test_otp_claim_flow_and_placement_stats_and_referrals(db_session, capsys):
             assert ref_del.status_code == 204
     finally:
         app.dependency_overrides = old_overrides
+
+
+def test_cms_portal_seed_and_admin_crud(db_session):
+    """Verify institutional CMS seeding, public read access, and admin CRUD controls."""
+    from fastapi.testclient import TestClient
+    from main import app
+    from app.database import get_db
+    from app.models import AdministrativeUser
+    from app.core.security import get_password_hash, create_access_token
+
+    admin = AdministrativeUser(
+        username="cms_admin",
+        email="cms_admin@reva.edu.in",
+        password_hash=get_password_hash("AdminPass123!"),
+        role="admin",
+    )
+    db_session.add(admin)
+    db_session.commit()
+    db_session.refresh(admin)
+    admin_token = create_access_token(subject=f"admin:{admin.id}")
+
+    old_overrides = dict(app.dependency_overrides)
+    app.dependency_overrides[get_db] = lambda: db_session
+    try:
+        with TestClient(app) as client:
+            # Public GET seeds defaults idempotently
+            pub = client.get("/api/cms/portal-data")
+            assert pub.status_code == 200
+            pdata = pub.json()
+            assert "hero" in pdata["sections"]
+            assert "about_reva" in pdata["sections"]
+            assert "leadership" in pdata["sections"]
+            assert "services" in pdata["sections"]
+            assert "contact_directory" in pdata["sections"]
+            assert len(pdata["events"]) >= 3
+            assert len(pdata["conversations"]) >= 3
+
+            # Unauthenticated admin write fails
+            unauth = client.put(
+                "/api/admin/cms/sections/hero",
+                json={"title": "Blocked", "content_json": {}},
+            )
+            assert unauth.status_code == 401
+
+            # Admin section upsert
+            headers = {"Authorization": f"Bearer {admin_token}"}
+            upd = client.put(
+                "/api/admin/cms/sections/hero",
+                headers=headers,
+                json={"title": "Updated REVA Hero", "content_json": {"headline": "Custom REVA Headline"}},
+            )
+            assert upd.status_code == 200
+            assert upd.json()["content_json"]["headline"] == "Custom REVA Headline"
+
+            # Admin event create + delete
+            ev_res = client.post(
+                "/api/admin/cms/events",
+                headers=headers,
+                json={
+                    "title": "Annual Alumni Meet 2026",
+                    "event_date": "2026-08-15",
+                    "category": "Reunion",
+                    "summary": "Flagship homecoming at Rukmini Knowledge Park.",
+                    "is_published": True,
+                },
+            )
+            assert ev_res.status_code == 201
+            ev_id = ev_res.json()["id"]
+            assert client.delete(f"/api/admin/cms/events/{ev_id}", headers=headers).status_code == 204
+    finally:
+        app.dependency_overrides = old_overrides

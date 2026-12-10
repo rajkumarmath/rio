@@ -306,3 +306,43 @@ export interface AssociationInfo {
 export async function getAssociationInfo(): Promise<AssociationInfo> {
   return fetchApi<AssociationInfo>("/api/association/");
 }
+
+// --- Portal CMS Types & API ---
+export interface SiteSection {
+  id: number;
+  section_key: string;
+  title: string;
+  content_json: Record<string, unknown>;
+  updated_at?: string | null;
+}
+
+export interface CampusEvent {
+  id: number;
+  title: string;
+  event_date: string;
+  category: string;
+  summary: string;
+  report_url?: string | null;
+  is_published: boolean;
+  created_at?: string | null;
+}
+
+export interface AlumniConversation {
+  id: number;
+  author_name: string;
+  batch_and_degree: string;
+  quote: string;
+  is_featured: boolean;
+  display_order: number;
+  created_at?: string | null;
+}
+
+export interface PortalData {
+  sections: Record<string, SiteSection>;
+  events: CampusEvent[];
+  conversations: AlumniConversation[];
+}
+
+export async function getPortalData(): Promise<PortalData> {
+  return fetchApi<PortalData>("/api/cms/portal-data");
+}

@@ -92,10 +92,10 @@ export default function ImportForm() {
       {error && (
         <div
           style={{
-            color: "#fca5a5",
+            color: "#991b1b",
             marginBottom: "1rem",
             padding: "0.75rem 1rem",
-            backgroundColor: "#450a0a",
+            backgroundColor: "#fee2e2",
             border: "1px solid #dc2626",
             borderRadius: "6px",
           }}
@@ -109,37 +109,37 @@ export default function ImportForm() {
           style={{
             marginBottom: "1.25rem",
             padding: "1.25rem",
-            backgroundColor: "#0f172a",
-            color: "#f8fafc",
-            border: "1px solid #334155",
+            backgroundColor: "#f8f9fa",
+            color: "#1e293b",
+            border: "1px solid #e5e7eb",
             borderRadius: "8px",
           }}
         >
-          <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#fb923c", marginBottom: "0.5rem" }}>
+          <div style={{ fontWeight: 700, fontSize: "1.05rem", color: "#e85d04", marginBottom: "0.5rem" }}>
             Import Completed Across {importResult.sheets_processed.length} Sheet(s)
           </div>
-          <p className="text-sm" style={{ color: "#cbd5e1", marginBottom: "0.75rem" }}>
+          <p className="text-sm" style={{ color: "#475569", marginBottom: "0.75rem" }}>
             Sheets: {importResult.sheets_processed.join(", ")}
           </p>
           <div className="grid grid-cols-3 gap-sm mb-md">
-            <div style={{ padding: "0.75rem", background: "#1e293b", borderRadius: "6px" }}>
-              <div className="text-xs" style={{ color: "#94a3b8" }}>Inserted New</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#f8fafc" }}>{importResult.inserted_count}</div>
+            <div style={{ padding: "0.75rem", background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "6px" }}>
+              <div className="text-xs" style={{ color: "#64748b" }}>Inserted New</div>
+              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#1e293b" }}>{importResult.inserted_count}</div>
             </div>
-            <div style={{ padding: "0.75rem", background: "#1e293b", borderRadius: "6px" }}>
-              <div className="text-xs" style={{ color: "#94a3b8" }}>Updated (SRN Upsert)</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#60a5fa" }}>{importResult.updated_count}</div>
+            <div style={{ padding: "0.75rem", background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "6px" }}>
+              <div className="text-xs" style={{ color: "#64748b" }}>Updated (SRN Upsert)</div>
+              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#e85d04" }}>{importResult.updated_count}</div>
             </div>
-            <div style={{ padding: "0.75rem", background: "#1e293b", borderRadius: "6px" }}>
-              <div className="text-xs" style={{ color: "#94a3b8" }}>Skipped / Errors</div>
-              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#f87171" }}>
+            <div style={{ padding: "0.75rem", background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "6px" }}>
+              <div className="text-xs" style={{ color: "#64748b" }}>Skipped / Errors</div>
+              <div style={{ fontSize: "1.4rem", fontWeight: 700, color: "#dc2626" }}>
                 {importResult.skipped_rows_with_errors.length}
               </div>
             </div>
           </div>
 
           {importResult.skipped_rows_with_errors.length > 0 && (
-            <div style={{ maxHeight: "180px", overflowY: "auto", background: "#020617", padding: "0.75rem", borderRadius: "6px", fontSize: "0.82rem", color: "#fca5a5" }}>
+            <div style={{ maxHeight: "180px", overflowY: "auto", background: "#fee2e2", padding: "0.75rem", borderRadius: "6px", fontSize: "0.82rem", color: "#991b1b" }}>
               {importResult.skipped_rows_with_errors.slice(0, 20).map((item, idx) => (
                 <div key={idx}>
                   [{item.sheet || "Sheet"} Row {item.row}] {item.srn || item.email || ""}: {item.errors.join("; ")}
@@ -193,36 +193,36 @@ export default function ImportForm() {
         <div
           className="card"
           style={{
-            backgroundColor: "#0f172a",
-            color: "#f8fafc",
-            border: "1px solid #334155",
+            backgroundColor: "#f8f9fa",
+            color: "#1e293b",
+            border: "1px solid #e5e7eb",
           }}
         >
           <div className="flex justify-between items-center mb-md" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
-            <h3 style={{ color: "#ffffff", margin: 0 }}>Workbook Preview Summary</h3>
+            <h3 style={{ color: "#1e293b", margin: 0 }}>Workbook Preview Summary</h3>
             {previewData.sheets_processed && previewData.sheets_processed.length > 0 && (
-              <span className="text-xs" style={{ color: "#fb923c", fontWeight: 600 }}>
+              <span className="text-xs" style={{ color: "#e85d04", fontWeight: 600 }}>
                 Sheets Detected: {previewData.sheets_processed.join(", ")}
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-3 gap-md mb-md">
-            <div style={{ padding: "0.75rem", background: "#1e293b", borderRadius: "6px" }}>
-              <div className="text-xs" style={{ color: "#94a3b8" }}>Total Rows</div>
-              <div className="font-semibold" style={{ fontSize: "1.3rem", color: "#f8fafc" }}>
+            <div style={{ padding: "0.75rem", background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "6px" }}>
+              <div className="text-xs" style={{ color: "#64748b" }}>Total Rows</div>
+              <div className="font-semibold" style={{ fontSize: "1.3rem", color: "#1e293b" }}>
                 {previewData.total_rows}
               </div>
             </div>
-            <div style={{ padding: "0.75rem", background: "#1e293b", borderRadius: "6px" }}>
-              <div className="text-xs" style={{ color: "#94a3b8" }}>New Inserts / Updates</div>
-              <div className="font-semibold" style={{ fontSize: "1.3rem", color: "#60a5fa" }}>
+            <div style={{ padding: "0.75rem", background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "6px" }}>
+              <div className="text-xs" style={{ color: "#64748b" }}>New Inserts / Updates</div>
+              <div className="font-semibold" style={{ fontSize: "1.3rem", color: "#e85d04" }}>
                 {previewData.valid_rows} new / {previewData.update_rows || 0} upsert
               </div>
             </div>
-            <div style={{ padding: "0.75rem", background: "#1e293b", borderRadius: "6px" }}>
-              <div className="text-xs" style={{ color: "#94a3b8" }}>Invalid / Duplicates</div>
-              <div className="font-semibold" style={{ fontSize: "1.3rem", color: "#f87171" }}>
+            <div style={{ padding: "0.75rem", background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: "6px" }}>
+              <div className="text-xs" style={{ color: "#64748b" }}>Invalid / Duplicates</div>
+              <div className="font-semibold" style={{ fontSize: "1.3rem", color: "#dc2626" }}>
                 {previewData.invalid_rows} invalid / {previewData.duplicate_rows} dup
               </div>
             </div>

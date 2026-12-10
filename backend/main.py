@@ -1,6 +1,9 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
+from app.database import SessionLocal
+from app.services.cms_seed import ensure_cms_seeded
 from app.api.endpoints import (
     importer,
     alumni,
@@ -10,12 +13,29 @@ from app.api.endpoints import (
     admin_stats,
     auth,
     referrals,
+    cms,
 )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        db = SessionLocal()
+        try:
+            ensure_cms_seeded(db)
+        finally:
+            db.close()
+    except Exception as exc:
+        # Allow app startup even if migrations have not run yet (e.g., build/test environments)
+        print(f"[CMS SEED WARNING] Skipping startup CMS seed: {exc}")
+    yield
+
 
 app = FastAPI(
     title="AlumniSphere API",
     description="Backend API for REVA AlumniSphere (RIO)",
     version="2.0.0",
+    lifespan=lifespan,
 )
 
 raw_origins = settings.FRONTEND_URL.split(",")
@@ -42,6 +62,8 @@ app.include_router(admin_stats.public_stats_router, prefix="/stats", include_in_
 app.include_router(alumni.router, prefix="/api/alumni", tags=["alumni"])
 app.include_router(referrals.router, prefix="/api/referrals", tags=["referrals"])
 app.include_router(referrals.router, prefix="/referrals", include_in_schema=False)
+app.include_router(cms.router, prefix="/api/cms", tags=["cms"])
+app.include_router(cms.admin_router, prefix="/api/admin/cms", tags=["admin_cms"])
 app.include_router(association.router, prefix="/api/association", tags=["association"])
 app.include_router(announcements.router, prefix="/api/announcements", tags=["announcements"])
 

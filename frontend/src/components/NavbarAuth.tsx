@@ -1,14 +1,12 @@
 import Navbar, { NavbarUserBadge } from "./Navbar";
-import { getAdminSession, getAlumniSession } from "@/app/actions";
+import { getAlumniSession } from "@/app/actions";
 
 export default async function NavbarAuth() {
-  const isAdmin = await getAdminSession();
-  const alumniSession = !isAdmin ? await getAlumniSession() : null;
+  // Never show an Admin Panel button in the public navbar
+  const alumniSession = await getAlumniSession();
 
   let userBadge: NavbarUserBadge | null = null;
-  if (isAdmin) {
-    userBadge = { role: "admin", label: "Admin Panel", href: "/admin" };
-  } else if (alumniSession) {
+  if (alumniSession) {
     userBadge = {
       role: "alumni",
       label: alumniSession.srn || alumniSession.first_name || "My Profile",

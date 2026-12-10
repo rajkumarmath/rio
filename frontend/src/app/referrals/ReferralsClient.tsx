@@ -84,14 +84,15 @@ export default function ReferralsClient({
 
   return (
     <div className="container py-lg">
-      {/* Dark Header */}
+      {/* Light REVA Header */}
       <div
         className="card mb-lg"
         style={{
           padding: "2.5rem",
-          background: "#0f172a",
-          color: "#f8fafc",
-          border: "1px solid #334155",
+          background: "#1e293b",
+          color: "#ffffff",
+          border: "none",
+          borderBottom: "4px solid #e85d04",
         }}
       >
         <div className="flex justify-between items-center" style={{ flexWrap: "wrap", gap: "1rem" }}>
@@ -101,9 +102,8 @@ export default function ReferralsClient({
                 display: "inline-block",
                 padding: "0.25rem 0.7rem",
                 borderRadius: "4px",
-                background: "#1e293b",
-                border: "1px solid #475569",
-                color: "#fb923c",
+                background: "#e85d04",
+                color: "#ffffff",
                 fontSize: "0.75rem",
                 fontWeight: 700,
               }}
@@ -134,8 +134,8 @@ export default function ReferralsClient({
             )}
             <Link
               href="/alumni"
-              className="btn btn-outline"
-              style={{ background: "#020617", color: "#f8fafc", borderColor: "#334155" }}
+              className="btn"
+              style={{ background: "#ffffff", color: "#1e293b", border: "1px solid #ffffff", fontWeight: 600 }}
             >
               Browse Alumni Directory
             </Link>
@@ -149,9 +149,9 @@ export default function ReferralsClient({
           style={{
             padding: "0.85rem 1rem",
             borderRadius: "6px",
-            background: "#0f172a",
-            border: "1px solid #3b82f6",
-            color: "#93c5fd",
+            background: "#fff7ed",
+            border: "1px solid #fed7aa",
+            color: "#c2410c",
             fontWeight: 600,
           }}
         >
@@ -165,12 +165,13 @@ export default function ReferralsClient({
           className="card mb-lg"
           style={{
             padding: "2rem",
-            background: "#0f172a",
-            color: "#f8fafc",
-            border: "1px solid #ea580c",
+            background: "#ffffff",
+            color: "#1e293b",
+            border: "1px solid #e5e7eb",
+            borderTop: "4px solid #e85d04",
           }}
         >
-          <h2 className="mb-md" style={{ color: "#ffffff", fontSize: "1.3rem" }}>
+          <h2 className="mb-md" style={{ color: "#1e293b", fontSize: "1.3rem" }}>
             Post a Job or Internship Referral
           </h2>
 
@@ -180,9 +181,9 @@ export default function ReferralsClient({
               style={{
                 padding: "0.75rem",
                 borderRadius: "6px",
-                background: "#450a0a",
+                background: "#fee2e2",
                 border: "1px solid #dc2626",
-                color: "#fca5a5",
+                color: "#991b1b",
               }}
             >
               {formError}
@@ -192,7 +193,7 @@ export default function ReferralsClient({
           <form onSubmit={handleCreate} className="flex flex-col gap-md">
             <div className="grid grid-cols-2 gap-md">
               <div>
-                <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
+                <label className="text-xs font-semibold mb-xs block" style={{ color: "#334155" }}>
                   Company *
                 </label>
                 <input
@@ -202,12 +203,11 @@ export default function ReferralsClient({
                   placeholder="e.g. Walmart Global Tech"
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
+                <label className="text-xs font-semibold mb-xs block" style={{ color: "#334155" }}>
                   Role Title *
                 </label>
                 <input
@@ -217,19 +217,17 @@ export default function ReferralsClient({
                   placeholder="e.g. SDE I / ML Intern"
                   value={roleTitle}
                   onChange={(e) => setRoleTitle(e.target.value)}
-                  style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
                 />
               </div>
 
               <div>
-                <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
+                <label className="text-xs font-semibold mb-xs block" style={{ color: "#334155" }}>
                   Job Type *
                 </label>
                 <select
                   value={jobType}
                   onChange={(e) => setJobType(e.target.value)}
                   className="input-field"
-                  style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
                 >
                   <option value="Full-Time">Full-Time</option>
                   <option value="Internship">Internship</option>
@@ -237,7 +235,7 @@ export default function ReferralsClient({
               </div>
 
               <div>
-                <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
+                <label className="text-xs font-semibold mb-xs block" style={{ color: "#334155" }}>
                   Application Link or Referrer Email *
                 </label>
                 <input
@@ -247,13 +245,12 @@ export default function ReferralsClient({
                   placeholder="https://careers... or name@company.com"
                   value={applyTarget}
                   onChange={(e) => setApplyTarget(e.target.value)}
-                  style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
+              <label className="text-xs font-semibold mb-xs block" style={{ color: "#334155" }}>
                 Eligibility, Skills &amp; Referral Instructions *
               </label>
               <textarea
@@ -263,7 +260,6 @@ export default function ReferralsClient({
                 placeholder="Mention eligible batches, required skills, and what candidates should send..."
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
               />
             </div>
 
@@ -281,8 +277,8 @@ export default function ReferralsClient({
         className="card mb-md flex gap-md items-center"
         style={{
           padding: "1rem 1.25rem",
-          background: "#0f172a",
-          border: "1px solid #1e293b",
+          background: "#ffffff",
+          border: "1px solid #e5e7eb",
           flexWrap: "wrap",
         }}
       >
@@ -292,14 +288,14 @@ export default function ReferralsClient({
           placeholder="Filter by company, role, or skills..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          style={{ flex: 1, minWidth: "220px", background: "#020617", color: "#ffffff", borderColor: "#334155" }}
+          style={{ flex: 1, minWidth: "220px" }}
         />
 
         <select
           className="input-field"
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          style={{ width: "200px", background: "#020617", color: "#ffffff", borderColor: "#334155" }}
+          style={{ width: "200px" }}
         >
           <option value="">All Job Types</option>
           <option value="Full-Time">Full-Time</option>
@@ -311,7 +307,7 @@ export default function ReferralsClient({
       {filtered.length === 0 ? (
         <div
           className="card text-center py-lg"
-          style={{ background: "#0f172a", color: "#94a3b8", border: "1px solid #1e293b" }}
+          style={{ background: "#ffffff", color: "#64748b", border: "1px solid #e5e7eb" }}
         >
           No active referrals match your filter yet. Signed-in alumni can post openings above.
         </div>
@@ -330,9 +326,9 @@ export default function ReferralsClient({
                 className="card flex justify-between items-start"
                 style={{
                   padding: "1.5rem",
-                  background: "#0f172a",
-                  color: "#f8fafc",
-                  border: "1px solid #1e293b",
+                  background: "#ffffff",
+                  color: "#1e293b",
+                  border: "1px solid #e5e7eb",
                   flexWrap: "wrap",
                   gap: "1rem",
                 }}
@@ -343,7 +339,7 @@ export default function ReferralsClient({
                       style={{
                         padding: "0.2rem 0.6rem",
                         borderRadius: "4px",
-                        background: post.job_type === "Internship" ? "#1e3a8a" : "#ea580c",
+                        background: post.job_type === "Internship" ? "#1e293b" : "#e85d04",
                         color: "#ffffff",
                         fontSize: "0.72rem",
                         fontWeight: 700,
@@ -353,27 +349,27 @@ export default function ReferralsClient({
                     </span>
                     <Link
                       href={`/alumni?company=${encodeURIComponent(post.company)}`}
-                      style={{ color: "#fb923c", fontWeight: 700, fontSize: "0.9rem" }}
+                      style={{ color: "#e85d04", fontWeight: 700, fontSize: "0.9rem" }}
                     >
                       {post.company}
                     </Link>
                   </div>
 
-                  <h3 style={{ color: "#ffffff", fontSize: "1.2rem", margin: "0.2rem 0" }}>
+                  <h3 style={{ color: "#1e293b", fontSize: "1.2rem", margin: "0.2rem 0" }}>
                     {post.role_title}
                   </h3>
 
-                  <p className="text-sm mt-xs" style={{ color: "#cbd5e1", lineHeight: 1.55 }}>
+                  <p className="text-sm mt-xs" style={{ color: "#475569", lineHeight: 1.55 }}>
                     {post.description}
                   </p>
 
-                  <div className="text-xs mt-sm" style={{ color: "#94a3b8" }}>
+                  <div className="text-xs mt-sm" style={{ color: "#64748b" }}>
                     Posted by{" "}
-                    <Link href={`/alumni/${post.alumni_id}`} style={{ color: "#93c5fd", fontWeight: 600 }}>
+                    <Link href={`/alumni/${post.alumni_id}`} style={{ color: "#1e293b", fontWeight: 600 }}>
                       {post.alumni_name || "REVA Alumnus"}
                     </Link>
                     {post.alumni_program ? ` (${post.alumni_program})` : ""}
-                    {post.alumni_batch_year ? ` · Batch ${post.alumni_batch_year}` : ""}
+                    {post.alumni_batch_year ? ` • Batch ${post.alumni_batch_year}` : ""}
                   </div>
                 </div>
 
@@ -396,9 +392,9 @@ export default function ReferralsClient({
                       style={{
                         fontSize: "0.75rem",
                         padding: "0.35rem 0.75rem",
-                        background: "#020617",
-                        color: "#fca5a5",
-                        borderColor: "#7f1d1d",
+                        background: "#fee2e2",
+                        color: "#991b1b",
+                        borderColor: "#fca5a5",
                       }}
                     >
                       Close Listing

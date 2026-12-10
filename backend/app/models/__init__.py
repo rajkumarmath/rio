@@ -163,3 +163,38 @@ class AuditLog(Base):
     details = Column(JSON)
 
     admin = relationship("AdministrativeUser", back_populates="audit_logs")
+
+
+class SiteSectionContent(Base):
+    __tablename__ = "site_section_contents"
+
+    id = Column(Integer, primary_key=True, index=True)
+    section_key = Column(String(60), unique=True, index=True, nullable=False)
+    title = Column(String(200), nullable=False)
+    content_json = Column(JSON, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AlumniConversation(Base):
+    __tablename__ = "alumni_conversations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    author_name = Column(String(120), nullable=False)
+    batch_and_degree = Column(String(150), nullable=False)
+    quote = Column(Text, nullable=False)
+    is_featured = Column(Boolean, default=True, nullable=False)
+    display_order = Column(Integer, default=0, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class CampusEvent(Base):
+    __tablename__ = "campus_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(200), nullable=False)
+    event_date = Column(Date, nullable=False)
+    category = Column(String(60), nullable=False)  # "Alumni Talk", "Induction", "Reunion", "Workshop"
+    summary = Column(Text, nullable=False)
+    report_url = Column(String(500), nullable=True)
+    is_published = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())

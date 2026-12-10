@@ -6,74 +6,98 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 
 export interface NavbarUserBadge {
-  role: "admin" | "alumni";
+  role: "alumni";
   label: string;
   href: string;
 }
 
 const NAV_ITEMS = [
+  { href: "/", label: "Home" },
   { href: "/alumni", label: "Directory" },
   { href: "/analytics", label: "Analytics" },
   { href: "/referrals", label: "Referrals" },
   { href: "/mentorship", label: "Mentorship" },
-  { href: "/claim-profile", label: "Claim Profile" },
+  { href: "/services", label: "Services" },
+  { href: "/about", label: "About Us" },
+  { href: "/contact", label: "Contact Us" },
 ];
 
 export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBadge | null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
-    <header
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 100,
-        backgroundColor: "rgba(7, 13, 25, 0.88)",
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-        borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-      }}
-    >
+    <header style={{ position: "sticky", top: 0, zIndex: 100, backgroundColor: "#ffffff" }}>
+      {/* Top Deep-Charcoal Utility Bar */}
+      <div
+        style={{
+          backgroundColor: "#1e293b",
+          color: "#cbd5e1",
+          fontSize: "0.78rem",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+        }}
+      >
+        <div
+          className="container flex justify-between items-center"
+          style={{ minHeight: "36px", padding: "0.35rem 1rem", flexWrap: "wrap", gap: "0.5rem" }}
+        >
+          <div className="flex items-center gap-md" style={{ flexWrap: "wrap" }}>
+            <a href="mailto:alumni@reva.edu.in" style={{ color: "#f8fafc", fontWeight: 500 }}>
+              alumni@reva.edu.in
+            </a>
+            <span style={{ color: "#64748b" }}>|</span>
+            <span style={{ color: "#cbd5e1" }}>+91-90211 90211 / 080-46966966</span>
+          </div>
+
+          <div className="flex items-center gap-md">
+            <Link href="/about" style={{ color: "#cbd5e1", fontSize: "0.78rem" }}>
+              About Us
+            </Link>
+            <Link href="/contact" style={{ color: "#cbd5e1", fontSize: "0.78rem" }}>
+              Contact Us
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Crisp White Main Navigation */}
       <div
         className="container flex justify-between items-center"
-        style={{ minHeight: "76px", padding: "0.6rem 1rem" }}
+        style={{ minHeight: "74px", padding: "0.55rem 1rem" }}
       >
         <Link
           href="/"
           className="flex items-center gap-sm"
-          style={{
-            fontSize: "1.22rem",
-            fontWeight: 700,
-            color: "#f8fafc",
-            textDecoration: "none",
-          }}
+          style={{ color: "#111827", textDecoration: "none" }}
         >
           <Image
             src="/logo.png"
             alt="REVA University Official Crest"
-            width={46}
-            height={46}
-            style={{ objectFit: "contain", borderRadius: "6px", background: "#ffffff", padding: "2px" }}
+            width={48}
+            height={48}
+            style={{ objectFit: "contain" }}
             priority
           />
           <div style={{ lineHeight: 1.15 }}>
-            <span style={{ letterSpacing: "-0.4px", display: "block" }}>REVA AlumniSphere</span>
-            <span style={{ fontSize: "0.68rem", fontWeight: 600, color: "#f37021", letterSpacing: "0.5px" }}>
-              OFFICIAL ALUMNI NETWORK
+            <span style={{ fontSize: "1.18rem", fontWeight: 800, letterSpacing: "-0.4px", display: "block" }}>
+              REVA AlumniSphere
+            </span>
+            <span style={{ fontSize: "0.66rem", fontWeight: 700, color: "#e85d04", letterSpacing: "0.5px" }}>
+              REVA UNIVERSITY ALUMNI PORTAL
             </span>
           </div>
         </Link>
 
-        {/* Desktop Navigation */}
+        {/* Desktop Links (Strictly NO public Admin link/button) */}
         <nav
           className="desktop-nav"
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.4rem",
+            gap: "0.2rem",
             flexWrap: "wrap",
           }}
         >
@@ -84,13 +108,13 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                 key={item.href}
                 href={item.href}
                 style={{
-                  padding: "0.45rem 0.85rem",
-                  fontSize: "0.86rem",
+                  padding: "0.42rem 0.72rem",
+                  fontSize: "0.85rem",
                   fontWeight: active ? 700 : 500,
                   borderRadius: "6px",
-                  color: active ? "#ffffff" : "#cbd5e1",
-                  background: active ? "rgba(243, 112, 33, 0.22)" : "transparent",
-                  border: active ? "1px solid rgba(243, 112, 33, 0.55)" : "1px solid transparent",
+                  color: active ? "#e85d04" : "#1e293b",
+                  background: active ? "#fff7ed" : "transparent",
+                  borderBottom: active ? "2px solid #e85d04" : "2px solid transparent",
                 }}
               >
                 {item.label}
@@ -102,7 +126,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
             <Link
               href={userBadge.href}
               className="btn btn-primary"
-              style={{ padding: "0.48rem 1rem", fontSize: "0.84rem" }}
+              style={{ padding: "0.48rem 0.95rem", fontSize: "0.84rem", marginLeft: "0.35rem" }}
             >
               {userBadge.label}
             </Link>
@@ -110,9 +134,9 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
             <Link
               href="/signin"
               className="btn btn-accent"
-              style={{ padding: "0.48rem 1.1rem", fontSize: "0.86rem" }}
+              style={{ padding: "0.48rem 1rem", fontSize: "0.84rem", marginLeft: "0.35rem" }}
             >
-              Sign In
+              Sign In / Claim Profile
             </Link>
           )}
         </nav>
@@ -126,12 +150,12 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           aria-expanded={mobileOpen}
           style={{
             display: "none",
-            background: "#0e172a",
-            border: "1px solid rgba(255, 255, 255, 0.14)",
+            background: "#ffffff",
+            border: "1px solid #d1d5db",
             borderRadius: "6px",
-            padding: "0.55rem",
+            padding: "0.5rem",
             cursor: "pointer",
-            color: "#f8fafc",
+            color: "#1e293b",
           }}
         >
           {mobileOpen ? (
@@ -154,12 +178,12 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
         <div
           className="mobile-menu"
           style={{
-            backgroundColor: "#070d19",
-            borderTop: "1px solid rgba(255, 255, 255, 0.08)",
+            backgroundColor: "#ffffff",
+            borderTop: "1px solid #e5e7eb",
             padding: "1rem",
           }}
         >
-          <nav style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+          <nav style={{ display: "flex", flexDirection: "column", gap: "0.45rem" }}>
             {NAV_ITEMS.map((item) => {
               const active = isActive(item.href);
               return (
@@ -171,22 +195,14 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                   style={{
                     width: "100%",
                     justifyContent: "flex-start",
-                    borderColor: active ? "#f37021" : undefined,
-                    color: active ? "#f37021" : undefined,
+                    borderColor: active ? "#e85d04" : undefined,
+                    color: active ? "#e85d04" : undefined,
                   }}
                 >
                   {item.label}
                 </Link>
               );
             })}
-            <Link
-              href="/services"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start" }}
-            >
-              Alumni Assist &amp; Services
-            </Link>
             {userBadge ? (
               <Link
                 href={userBadge.href}
@@ -203,7 +219,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                 className="btn btn-accent"
                 style={{ width: "100%" }}
               >
-                Sign In to Portal
+                Sign In / Claim Profile
               </Link>
             )}
           </nav>
@@ -211,7 +227,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
       )}
 
       <style>{`
-        @media (max-width: 960px) {
+        @media (max-width: 1080px) {
           .desktop-nav {
             display: none !important;
           }

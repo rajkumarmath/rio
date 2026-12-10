@@ -96,23 +96,23 @@ export default async function AlumniDirectory({
           className="card mb-md flex items-center justify-between"
           style={{
             padding: "0.8rem 1.25rem",
-            background: "#16223a",
-            border: "1px solid rgba(243, 112, 33, 0.45)",
+            background: "#fff7ed",
+            border: "1px solid #fed7aa",
           }}
         >
-          <span className="text-sm">
-            Filtering alumni working at <strong style={{ color: "#f37021" }}>{company}</strong>
+          <span className="text-sm" style={{ color: "#1e293b" }}>
+            Filtering alumni working at <strong style={{ color: "#e85d04" }}>{company}</strong>
           </span>
-          <Link href={`/alumni?limit=${limit}`} className="text-xs font-semibold" style={{ color: "#38bdf8" }}>
-            Clear Company Filter ×
+          <Link href={`/alumni?limit=${limit}`} className="text-xs font-semibold" style={{ color: "#1e293b" }}>
+            Clear Company Filter &times;
           </Link>
         </div>
       )}
 
       <div className="grid gap-lg layout-sidebar-grid">
         <aside>
-          <div className="card" style={{ position: "sticky", top: "92px", background: "#0e172a" }}>
-            <h2 className="mb-md" style={{ fontSize: "1.15rem" }}>Directory Filters</h2>
+          <div className="card" style={{ position: "sticky", top: "92px", background: "#ffffff" }}>
+            <h2 className="mb-md" style={{ fontSize: "1.15rem", color: "#1e293b" }}>Directory Filters</h2>
             <SearchForm initial={sp} pageSize={limit} />
           </div>
         </aside>
@@ -121,7 +121,7 @@ export default async function AlumniDirectory({
           {error && (
             <div
               className="card text-center"
-              style={{ color: "#fca5a5", background: "rgba(127, 29, 29, 0.25)", borderColor: "#ef4444" }}
+              style={{ color: "#991b1b", background: "#fee2e2", borderColor: "#dc2626" }}
             >
               {error}
             </div>
@@ -155,18 +155,18 @@ export default async function AlumniDirectory({
                         height: "100%",
                         padding: 0,
                         overflow: "hidden",
-                        background: "#0e172a",
-                        border: "1px solid rgba(255, 255, 255, 0.08)",
+                        background: "#ffffff",
+                        border: "1px solid #e5e7eb",
                       }}
                     >
-                      {/* Top Accent Bar in REVA Saffron Orange (#F37021) or Academic Gold (#F59E0B) */}
+                      {/* Top Accent Bar in REVA Saffron Orange (#E85D04) or Academic Gold (#D97706) */}
                       <div
                         style={{
                           height: "4px",
                           width: "100%",
                           background: activeCompany
-                            ? "linear-gradient(90deg, #f37021, #d95d14)"
-                            : "linear-gradient(90deg, #f59e0b, #f37021)",
+                            ? "linear-gradient(90deg, #e85d04, #c2410c)"
+                            : "linear-gradient(90deg, #d97706, #e85d04)",
                         }}
                       />
 
@@ -184,8 +184,8 @@ export default async function AlumniDirectory({
                                   width: "56px",
                                   height: "56px",
                                   border: alumnus.is_claimed
-                                    ? "2.5px solid #2563eb"
-                                    : "2.5px solid #f37021",
+                                    ? "2.5px solid #1e293b"
+                                    : "2.5px solid #e85d04",
                                 }}
                               />
                             </Link>
@@ -193,7 +193,7 @@ export default async function AlumniDirectory({
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div className="flex justify-between items-start gap-xs" style={{ flexWrap: "wrap" }}>
                                 <Link href={`/alumni/${alumnus.id}`}>
-                                  <h3 style={{ fontSize: "1.08rem", color: "#f8fafc", margin: 0 }}>
+                                  <h3 style={{ fontSize: "1.08rem", color: "#1e293b", margin: 0 }}>
                                     {displayName}
                                   </h3>
                                 </Link>
@@ -203,9 +203,9 @@ export default async function AlumniDirectory({
                                     style={{
                                       padding: "0.15rem 0.5rem",
                                       borderRadius: "4px",
-                                      background: "rgba(56, 189, 248, 0.14)",
-                                      border: "1px solid rgba(56, 189, 248, 0.35)",
-                                      color: "#38bdf8",
+                                      background: "#f1f5f9",
+                                      border: "1px solid #cbd5e1",
+                                      color: "#1e293b",
                                       fontSize: "0.7rem",
                                       fontWeight: 700,
                                       letterSpacing: "0.4px",
@@ -243,8 +243,8 @@ export default async function AlumniDirectory({
                             style={{
                               padding: "0.85rem",
                               borderRadius: "8px",
-                              background: "#16223a",
-                              border: "1px solid rgba(255, 255, 255, 0.06)",
+                              background: "#f8f9fa",
+                              border: "1px solid #e5e7eb",
                             }}
                           >
                             {activeCompany ? (
@@ -259,9 +259,9 @@ export default async function AlumniDirectory({
                                       gap: "5px",
                                       padding: "0.22rem 0.65rem",
                                       borderRadius: "4px",
-                                      background: "rgba(243, 112, 33, 0.18)",
-                                      border: "1px solid rgba(243, 112, 33, 0.5)",
-                                      color: "#fb923c",
+                                      background: "#fff7ed",
+                                      border: "1px solid #fed7aa",
+                                      color: "#c2410c",
                                       fontSize: "0.8rem",
                                       fontWeight: 700,
                                     }}
@@ -274,12 +274,12 @@ export default async function AlumniDirectory({
                                       {alumnus.package_lpa} LPA
                                     </span>
                                   ) : (
-                                    <span className="text-xs" style={{ color: "#94a3b8" }}>
+                                    <span className="text-xs" style={{ color: "#64748b" }}>
                                       Class of {batchYr || 2026}
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-xs font-semibold mt-xs" style={{ color: "#e2e8f0" }}>
+                                <div className="text-xs font-semibold mt-xs" style={{ color: "#334155" }}>
                                   {activeRole || "Graduate Engineer / Placed"}
                                 </div>
                               </div>
@@ -291,9 +291,9 @@ export default async function AlumniDirectory({
                                       display: "inline-block",
                                       padding: "0.2rem 0.6rem",
                                       borderRadius: "4px",
-                                      background: "rgba(245, 158, 11, 0.14)",
-                                      border: "1px solid rgba(245, 158, 11, 0.42)",
-                                      color: "#fbbf24",
+                                      background: "#fef3c7",
+                                      border: "1px solid #fde68a",
+                                      color: "#92400e",
                                       fontSize: "0.74rem",
                                       fontWeight: 700,
                                     }}
@@ -304,7 +304,7 @@ export default async function AlumniDirectory({
                                 <p
                                   className="text-xs mt-xs"
                                   style={{
-                                    color: "#94a3b8",
+                                    color: "#64748b",
                                     display: "-webkit-box",
                                     WebkitLineClamp: 2,
                                     WebkitBoxOrient: "vertical",
@@ -349,9 +349,9 @@ export default async function AlumniDirectory({
                                       width: "28px",
                                       height: "28px",
                                       borderRadius: "6px",
-                                      background: "#090d16",
-                                      border: "1px solid rgba(56, 189, 248, 0.35)",
-                                      color: "#38bdf8",
+                                      background: "#f8f9fa",
+                                      border: "1px solid #cbd5e1",
+                                      color: "#1e293b",
                                     }}
                                   >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
@@ -372,9 +372,9 @@ export default async function AlumniDirectory({
                                       width: "28px",
                                       height: "28px",
                                       borderRadius: "6px",
-                                      background: "#090d16",
-                                      border: "1px solid rgba(255, 255, 255, 0.16)",
-                                      color: "#f8fafc",
+                                      background: "#f8f9fa",
+                                      border: "1px solid #cbd5e1",
+                                      color: "#1e293b",
                                     }}
                                   >
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
@@ -390,9 +390,9 @@ export default async function AlumniDirectory({
                         {/* Card Footer */}
                         <div
                           className="flex justify-between items-center pt-xs"
-                          style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
+                          style={{ borderTop: "1px solid #f1f5f9" }}
                         >
-                          <div className="flex items-center gap-xs text-xs" style={{ color: "#94a3b8" }}>
+                          <div className="flex items-center gap-xs text-xs" style={{ color: "#64748b" }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                               <circle cx="12" cy="10" r="3"></circle>
@@ -406,12 +406,12 @@ export default async function AlumniDirectory({
                             style={{
                               padding: "0.35rem 0.75rem",
                               borderRadius: "6px",
-                              background: "rgba(234, 88, 12, 0.14)",
-                              border: "1px solid rgba(249, 115, 22, 0.35)",
-                              color: "#fb923c",
+                              background: "#fff7ed",
+                              border: "1px solid #fed7aa",
+                              color: "#c2410c",
                             }}
                           >
-                            View Full Profile →
+                            View Full Profile &rarr;
                           </Link>
                         </div>
                       </div>

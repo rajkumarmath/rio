@@ -78,20 +78,20 @@ export default function PaginationBar({
       className="card mt-lg flex justify-between items-center"
       style={{
         padding: "0.95rem 1.25rem",
-        background: "#0e172a",
-        border: "1px solid rgba(255, 255, 255, 0.08)",
+        background: "#ffffff",
+        border: "1px solid #e5e7eb",
         flexWrap: "wrap",
         gap: "1rem",
       }}
     >
       {/* Count + Per Page Selector */}
       <div className="flex items-center gap-md" style={{ flexWrap: "wrap" }}>
-        <span className="text-xs font-semibold" style={{ color: "#94a3b8" }}>
-          Showing <strong style={{ color: "#f8fafc" }}>{startItem}–{endItem}</strong> of{" "}
-          <strong style={{ color: "#f8fafc" }}>{totalItems}</strong> records
+        <span className="text-xs font-semibold" style={{ color: "#64748b" }}>
+          Showing <strong style={{ color: "#1e293b" }}>{startItem}–{endItem}</strong> of{" "}
+          <strong style={{ color: "#1e293b" }}>{totalItems}</strong> records
         </span>
 
-        <label className="flex items-center gap-xs text-xs" style={{ color: "#94a3b8" }}>
+        <label className="flex items-center gap-xs text-xs" style={{ color: "#64748b" }}>
           <span>{pageSizeLabel}:</span>
           <select
             value={pageSize}
@@ -101,9 +101,9 @@ export default function PaginationBar({
               width: "auto",
               padding: "0.35rem 0.65rem",
               fontSize: "0.8rem",
-              background: "#090d16",
-              color: "#f8fafc",
-              borderColor: "rgba(255, 255, 255, 0.14)",
+              background: "#ffffff",
+              color: "#1e293b",
+              borderColor: "#cbd5e1",
               cursor: "pointer",
             }}
           >
@@ -157,12 +157,12 @@ export default function PaginationBar({
                   borderRadius: "6px",
                   fontSize: "0.82rem",
                   fontWeight: tok === currentPage ? 700 : 500,
-                  background: tok === currentPage ? "#f37021" : "#070d19",
-                  color: tok === currentPage ? "#ffffff" : "#cbd5e1",
+                  background: tok === currentPage ? "#e85d04" : "#f8f9fa",
+                  color: tok === currentPage ? "#ffffff" : "#334155",
                   border:
                     tok === currentPage
-                      ? "1px solid rgba(243, 112, 33, 0.7)"
-                      : "1px solid rgba(255, 255, 255, 0.1)",
+                      ? "1px solid #e85d04"
+                      : "1px solid #e5e7eb",
                 }}
               >
                 {tok}

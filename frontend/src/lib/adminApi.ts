@@ -1,5 +1,12 @@
 import { cookies } from "next/headers";
-import { Alumni, AlumniPaginatedResponse, Announcement, AnnouncementPaginatedResponse, ApiError } from "./api";
+import {
+  Alumni,
+  AlumniPaginatedResponse,
+  Announcement,
+  AnnouncementPaginatedResponse,
+  ApiError,
+  PortalData,
+} from "./api";
 
 const RAW_API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, "");
@@ -104,4 +111,8 @@ export async function getAdminAnnouncements(page = 1, size = 20): Promise<Announ
 
 export async function getAdminAnnouncement(id: number): Promise<Announcement> {
   return fetchAdminApi<Announcement>(`/api/announcements/admin/${id}`);
+}
+
+export async function getAdminPortalData(): Promise<PortalData> {
+  return fetchAdminApi<PortalData>("/api/admin/cms/portal-data");
 }

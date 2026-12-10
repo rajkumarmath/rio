@@ -30,9 +30,10 @@ export default function ClaimProfileClient() {
         className="card"
         style={{
           padding: "2.5rem",
-          background: "#0f172a",
-          color: "#f8fafc",
-          border: "1px solid #334155",
+          background: "#ffffff",
+          color: "#1e293b",
+          border: "1px solid #e5e7eb",
+          borderTop: "4px solid #e85d04",
         }}
       >
         <div className="text-center mb-lg">
@@ -41,9 +42,9 @@ export default function ClaimProfileClient() {
               display: "inline-block",
               padding: "0.25rem 0.75rem",
               borderRadius: "4px",
-              background: "#1e293b",
-              border: "1px solid #475569",
-              color: "#fb923c",
+              background: "#fff7ed",
+              border: "1px solid #fed7aa",
+              color: "#c2410c",
               fontSize: "0.75rem",
               fontWeight: 700,
               letterSpacing: "0.5px",
@@ -51,10 +52,10 @@ export default function ClaimProfileClient() {
           >
             SECURE 2-STEP IDENTITY VERIFICATION
           </span>
-          <h1 style={{ fontSize: "2.1rem", marginTop: "0.65rem", color: "#ffffff" }}>
+          <h1 style={{ fontSize: "2.1rem", marginTop: "0.65rem", color: "#1e293b" }}>
             Claim Your REVA Alumni Profile
           </h1>
-          <p className="text-sm mt-xs" style={{ color: "#cbd5e1", maxWidth: "520px", margin: "0.5rem auto 0" }}>
+          <p className="text-sm mt-xs" style={{ color: "#64748b", maxWidth: "520px", margin: "0.5rem auto 0" }}>
             Verify your Student Registration Number (SRN) and Date of Birth, then confirm the 6-digit OTP sent to your registered email.
           </p>
         </div>
@@ -72,14 +73,14 @@ export default function ClaimProfileClient() {
             style={{
               padding: "0.75rem 1rem",
               borderRadius: "6px",
-              background: !stepTwoActive ? "#1e293b" : "#020617",
-              border: !stepTwoActive ? "1px solid #ea580c" : "1px solid #334155",
+              background: !stepTwoActive ? "#fff7ed" : "#f8f9fa",
+              border: !stepTwoActive ? "1px solid #e85d04" : "1px solid #e5e7eb",
             }}
           >
-            <div className="text-xs font-semibold" style={{ color: !stepTwoActive ? "#fb923c" : "#94a3b8" }}>
+            <div className="text-xs font-semibold" style={{ color: !stepTwoActive ? "#c2410c" : "#64748b" }}>
               STEP 1
             </div>
-            <div className="text-sm font-semibold" style={{ color: "#f8fafc" }}>
+            <div className="text-sm font-semibold" style={{ color: "#1e293b" }}>
               Verify SRN &amp; Date of Birth
             </div>
           </div>
@@ -88,14 +89,14 @@ export default function ClaimProfileClient() {
             style={{
               padding: "0.75rem 1rem",
               borderRadius: "6px",
-              background: stepTwoActive ? "#1e293b" : "#020617",
-              border: stepTwoActive ? "1px solid #ea580c" : "1px solid #334155",
+              background: stepTwoActive ? "#fff7ed" : "#f8f9fa",
+              border: stepTwoActive ? "1px solid #e85d04" : "1px solid #e5e7eb",
             }}
           >
-            <div className="text-xs font-semibold" style={{ color: stepTwoActive ? "#fb923c" : "#94a3b8" }}>
+            <div className="text-xs font-semibold" style={{ color: stepTwoActive ? "#c2410c" : "#64748b" }}>
               STEP 2
             </div>
-            <div className="text-sm font-semibold" style={{ color: "#f8fafc" }}>
+            <div className="text-sm font-semibold" style={{ color: "#1e293b" }}>
               Enter Email OTP &amp; Set Password
             </div>
           </div>
@@ -117,9 +118,9 @@ export default function ClaimProfileClient() {
                 style={{
                   padding: "0.85rem 1rem",
                   borderRadius: "6px",
-                  background: "#450a0a",
+                  background: "#fee2e2",
                   border: "1px solid #dc2626",
-                  color: "#fca5a5",
+                  color: "#991b1b",
                   fontSize: "0.9rem",
                   fontWeight: 500,
                 }}
@@ -129,7 +130,7 @@ export default function ClaimProfileClient() {
             )}
 
             <div>
-              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 University SRN (Student Registration Number)
               </label>
               <input
@@ -141,16 +142,13 @@ export default function ClaimProfileClient() {
                 value={srn}
                 onChange={(e) => setSrn(e.target.value.toUpperCase())}
                 style={{
-                  background: "#020617",
-                  color: "#ffffff",
-                  borderColor: "#334155",
                   textTransform: "uppercase",
                 }}
               />
             </div>
 
             <div>
-              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 Date of Birth
               </label>
               <input
@@ -160,13 +158,8 @@ export default function ClaimProfileClient() {
                 className="input-field"
                 value={dob}
                 onChange={(e) => setDob(e.target.value)}
-                style={{
-                  background: "#020617",
-                  color: "#ffffff",
-                  borderColor: "#334155",
-                }}
               />
-              <span className="text-xs mt-xs block" style={{ color: "#94a3b8" }}>
+              <span className="text-xs mt-xs block" style={{ color: "#64748b" }}>
                 Must match your official REVA University registrar record.
               </span>
             </div>
@@ -191,9 +184,9 @@ export default function ClaimProfileClient() {
               style={{
                 padding: "0.9rem 1rem",
                 borderRadius: "6px",
-                background: "#1e293b",
-                border: "1px solid #3b82f6",
-                color: "#dbeafe",
+                background: "#fff7ed",
+                border: "1px solid #fed7aa",
+                color: "#1e293b",
                 fontSize: "0.9rem",
               }}
             >
@@ -202,7 +195,7 @@ export default function ClaimProfileClient() {
                 <strong>{initState?.masked_email}</strong>.
               </div>
               {initState?.dev_hint && (
-                <div className="text-xs mt-xs" style={{ color: "#fb923c" }}>
+                <div className="text-xs mt-xs" style={{ color: "#c2410c", fontWeight: 600 }}>
                   Development Mode: SMTP is not configured; check the backend server terminal for the 6-digit OTP.
                 </div>
               )}
@@ -213,9 +206,9 @@ export default function ClaimProfileClient() {
                 style={{
                   padding: "0.85rem 1rem",
                   borderRadius: "6px",
-                  background: "#450a0a",
+                  background: "#fee2e2",
                   border: "1px solid #dc2626",
-                  color: "#fca5a5",
+                  color: "#991b1b",
                   fontSize: "0.9rem",
                   fontWeight: 500,
                 }}
@@ -225,7 +218,7 @@ export default function ClaimProfileClient() {
             )}
 
             <div>
-              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 6-Digit Email OTP
               </label>
               <input
@@ -239,9 +232,6 @@ export default function ClaimProfileClient() {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
                 style={{
-                  background: "#020617",
-                  color: "#ffffff",
-                  borderColor: "#334155",
                   letterSpacing: "4px",
                   fontWeight: 700,
                   fontSize: "1.1rem",
@@ -250,7 +240,7 @@ export default function ClaimProfileClient() {
             </div>
 
             <div>
-              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 Create Account Password (min 8 characters)
               </label>
               <input
@@ -262,16 +252,11 @@ export default function ClaimProfileClient() {
                 placeholder="Choose a strong password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                style={{
-                  background: "#020617",
-                  color: "#ffffff",
-                  borderColor: "#334155",
-                }}
               />
             </div>
 
             <div>
-              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 Confirm Password
               </label>
               <input
@@ -283,11 +268,6 @@ export default function ClaimProfileClient() {
                 placeholder="Re-enter password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                style={{
-                  background: "#020617",
-                  color: "#ffffff",
-                  borderColor: "#334155",
-                }}
               />
             </div>
 
@@ -296,9 +276,8 @@ export default function ClaimProfileClient() {
                 type="button"
                 onClick={() => setResetToStep1(true)}
                 className="btn btn-outline"
-                style={{ background: "#020617", color: "#cbd5e1", borderColor: "#334155" }}
               >
-                ← Change SRN
+                &larr; Change SRN
               </button>
               <button
                 type="submit"
@@ -314,13 +293,13 @@ export default function ClaimProfileClient() {
 
         <div
           className="flex justify-between items-center mt-lg pt-md"
-          style={{ borderTop: "1px solid #1e293b", flexWrap: "wrap", gap: "0.75rem" }}
+          style={{ borderTop: "1px solid #e5e7eb", flexWrap: "wrap", gap: "0.75rem" }}
         >
-          <Link href="/alumni" className="text-sm" style={{ color: "#94a3b8" }}>
-            ← Browse Alumni Directory
+          <Link href="/alumni" className="text-sm" style={{ color: "#64748b" }}>
+            &larr; Browse Alumni Directory
           </Link>
-          <Link href="/signin" className="text-sm font-semibold" style={{ color: "#fb923c" }}>
-            Already Claimed? Sign In →
+          <Link href="/signin" className="text-sm font-semibold" style={{ color: "#e85d04" }}>
+            Already Claimed? Sign In &rarr;
           </Link>
         </div>
       </div>
