@@ -170,7 +170,9 @@ def list_alumni(
         items=serialized_items,
         total=total,
         page=page,
+        limit=effective_size,
         size=effective_size,
+        total_pages=pages,
         pages=pages,
     )
 

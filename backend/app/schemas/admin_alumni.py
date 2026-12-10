@@ -87,6 +87,8 @@ class AlumniAdminPaginatedResponse(BaseModel):
     items: List[AlumniAdminResponse]
     total: int
     page: int
+    limit: int
     size: int
+    total_pages: int
     pages: int
     model_config = {"from_attributes": True}

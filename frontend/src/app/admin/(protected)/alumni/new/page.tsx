@@ -30,7 +30,7 @@ export default function AddAlumniPage() {
       <h1 className="mb-md">Add New Alumni</h1>
       
       <div className="card" style={{ maxWidth: '600px' }}>
-        {state.error && <div style={{ color: 'red', marginBottom: '1rem', padding: '0.5rem', backgroundColor: '#fee2e2', borderRadius: '4px' }}>{state.error}</div>}
+        {state.error && <div style={{ color: '#fca5a5', marginBottom: '1rem', padding: '0.65rem', backgroundColor: 'rgba(127, 29, 29, 0.35)', border: '1px solid #ef4444', borderRadius: '6px' }}>{state.error}</div>}
         
         <form action={formAction} className="flex flex-col gap-md">
           <div className="grid grid-cols-2 gap-sm">

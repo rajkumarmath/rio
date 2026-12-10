@@ -16,7 +16,7 @@ export default function AdminLogin() {
         <h1 className="mb-md text-center">Admin Login</h1>
         
         {state?.error && (
-          <div style={{ color: 'red', marginBottom: '1rem', textAlign: 'center', backgroundColor: '#fee2e2', padding: '0.5rem', borderRadius: '4px' }}>
+          <div style={{ color: '#fca5a5', marginBottom: '1rem', textAlign: 'center', backgroundColor: 'rgba(127, 29, 29, 0.35)', border: '1px solid #ef4444', padding: '0.65rem', borderRadius: '6px' }}>
             {state.error}
           </div>
         )}

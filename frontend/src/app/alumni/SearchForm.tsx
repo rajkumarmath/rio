@@ -14,7 +14,13 @@ const MENTOR_TOPICS = [
   "Interview Prep",
 ];
 
-export default function SearchForm({ initial }: { initial: Record<string, string | string[] | undefined> }) {
+export default function SearchForm({
+  initial,
+  pageSize,
+}: {
+  initial: Record<string, string | string[] | undefined>;
+  pageSize: number;
+}) {
   const router = useRouter();
 
   const getVal = (key: string): string => {
@@ -32,12 +38,14 @@ export default function SearchForm({ initial }: { initial: Record<string, string
         params.append(key, value.trim());
       }
     }
+    params.set("limit", String(pageSize));
+    params.set("page", "1");
 
     router.push(`/alumni?${params.toString()}`);
   };
 
   const handleReset = () => {
-    router.push("/alumni");
+    router.push(`/alumni?limit=${pageSize}`);
   };
 
   const mentorChecked = getVal("open_to_mentor") === "true" || getVal("is_mentor") === "true";
@@ -53,8 +61,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
           name="search"
           defaultValue={getVal("search") || getVal("q")}
           className="input-field"
-          placeholder="e.g. R22EA001 or Walmart"
-          style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
+          placeholder="e.g. R22EM075 or Walmart"
         />
       </div>
 
@@ -63,12 +70,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
           <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
             Program
           </label>
-          <select
-            name="program"
-            defaultValue={getVal("program")}
-            className="input-field"
-            style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
-          >
+          <select name="program" defaultValue={getVal("program")} className="input-field">
             <option value="">All Programs</option>
             <option value="AIML">AIML</option>
             <option value="AI&DS">AI&amp;DS</option>
@@ -85,12 +87,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
           <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
             Section
           </label>
-          <select
-            name="section"
-            defaultValue={getVal("section")}
-            className="input-field"
-            style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
-          >
+          <select name="section" defaultValue={getVal("section")} className="input-field">
             <option value="">All</option>
             <option value="A">Section A</option>
             <option value="B">Section B</option>
@@ -108,8 +105,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
           name="company"
           defaultValue={getVal("company")}
           className="input-field"
-          placeholder="e.g. Walmart, Capgemini"
-          style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
+          placeholder="e.g. Ivanti, LTIMindtree"
         />
       </div>
 
@@ -123,7 +119,6 @@ export default function SearchForm({ initial }: { initial: Record<string, string
           defaultValue={getVal("year")}
           className="input-field"
           placeholder="e.g. 2026"
-          style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
         />
       </div>
 
@@ -131,12 +126,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
         <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
           Mentorship Topic
         </label>
-        <select
-          name="topic"
-          defaultValue={getVal("topic")}
-          className="input-field"
-          style={{ background: "#020617", color: "#ffffff", borderColor: "#334155" }}
-        >
+        <select name="topic" defaultValue={getVal("topic")} className="input-field">
           <option value="">Any Topic</option>
           {MENTOR_TOPICS.map((t) => (
             <option key={t} value={t}>
@@ -153,7 +143,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
             name="open_to_mentor"
             value="true"
             defaultChecked={mentorChecked}
-            style={{ width: "17px", height: "17px", accentColor: "#ea580c", cursor: "pointer" }}
+            style={{ width: "17px", height: "17px", accentColor: "#f97316", cursor: "pointer" }}
           />
           <span>Open to Mentor Only</span>
         </label>
@@ -163,12 +153,7 @@ export default function SearchForm({ initial }: { initial: Record<string, string
         <button type="submit" className="btn btn-accent" style={{ width: "100%" }}>
           Apply Filters
         </button>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="btn btn-outline"
-          style={{ width: "100%", background: "#020617", color: "#cbd5e1", borderColor: "#334155" }}
-        >
+        <button type="button" onClick={handleReset} className="btn btn-outline" style={{ width: "100%" }}>
           Reset Filters
         </button>
       </div>

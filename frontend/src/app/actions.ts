@@ -230,6 +230,106 @@ export async function loginAlumni(_prevState: ActionState | null, formData: Form
   redirect(targetUrl);
 }
 
+export async function initiateForgotPasswordAction(
+  _prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  if (formData.get("_hp_security_check")) {
+    return { error: "Security check rejected." };
+  }
+
+  const srn_or_email = ((formData.get("srn_or_email") as string) || "").trim();
+  const dob = ((formData.get("dob") as string) || "").trim();
+
+  if (!srn_or_email || !dob) {
+    return { error: "SRN or registered email and Date of Birth are required." };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password/initiate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ srn_or_email, dob }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: data.detail || "No claimed account matched those university details." };
+    }
+    return {
+      success: true,
+      srn: data.srn || srn_or_email,
+      masked_email: data.masked_email,
+      dev_hint: Boolean(data.dev_hint),
+      message: data.message,
+    };
+  } catch {
+    return { error: "Network error while initiating password reset." };
+  }
+}
+
+export async function resetForgottenPasswordAction(
+  _prevState: ActionState | null,
+  formData: FormData
+): Promise<ActionState> {
+  const srn = ((formData.get("srn") as string) || "").trim();
+  const otp = ((formData.get("otp") as string) || "").trim();
+  const new_password = ((formData.get("new_password") as string) || "").trim();
+  const confirm_password = ((formData.get("confirm_password") as string) || "").trim();
+
+  if (!srn || !otp || !new_password) {
+    return { error: "SRN, 6-digit OTP, and new password are required." };
+  }
+  if (new_password.length < 8) {
+    return { error: "New password must be at least 8 characters long." };
+  }
+  if (confirm_password && new_password !== confirm_password) {
+    return { error: "Passwords do not match." };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password/reset`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ srn, otp, new_password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: data.detail || "Invalid or expired OTP." };
+    }
+  } catch {
+    return { error: "Network error while resetting password." };
+  }
+
+  redirect("/signin?reset=1");
+}
+
+export async function bulkDeleteAllAlumniAction(confirmPhrase: string): Promise<{
+  deleted_count?: number;
+  error?: string;
+}> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/alumni/bulk-delete`, {
+      method: "DELETE",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ confirm_phrase: confirmPhrase }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: data.detail || "Bulk delete failed." };
+    }
+    return { deleted_count: Number(data.deleted_count ?? 0) };
+  } catch {
+    return { error: "Network error during bulk delete." };
+  }
+}
+
 export async function logoutAlumni() {
   const cookieStore = await cookies();
   cookieStore.delete("alumni_session");

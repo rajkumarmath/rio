@@ -17,6 +17,16 @@ export interface AdminStatsResponse {
   announcements_count: number;
 }
 
+export interface AdminAlumniFilters {
+  page?: number;
+  limit?: number;
+  search?: string;
+  program?: string;
+  section?: string;
+  placement_status?: string;
+  claimed_status?: string;
+}
+
 export async function fetchAdminApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = await getAdminToken();
   if (!token) {
@@ -60,10 +70,20 @@ export async function getAdminStats(): Promise<AdminStatsResponse> {
   return fetchAdminApi<AdminStatsResponse>("/api/admin/stats/");
 }
 
-export async function getAdminAlumni(page = 1, size = 20, q = ""): Promise<AlumniPaginatedResponse> {
-  let url = `/api/admin/alumni/?page=${page}&size=${size}`;
-  if (q) url += `&q=${encodeURIComponent(q)}`;
-  return fetchAdminApi<AlumniPaginatedResponse>(url);
+export async function getAdminAlumni(filters: AdminAlumniFilters = {}): Promise<AlumniPaginatedResponse> {
+  const sp = new URLSearchParams();
+  sp.set("page", String(filters.page || 1));
+  sp.set("limit", String(filters.limit || 10));
+  if (filters.search) sp.set("search", filters.search);
+  if (filters.program && filters.program !== "all") sp.set("program", filters.program);
+  if (filters.section && filters.section !== "all") sp.set("section", filters.section);
+  if (filters.placement_status && filters.placement_status !== "all") {
+    sp.set("placement_status", filters.placement_status);
+  }
+  if (filters.claimed_status && filters.claimed_status !== "all") {
+    sp.set("claimed_status", filters.claimed_status);
+  }
+  return fetchAdminApi<AlumniPaginatedResponse>(`/api/admin/alumni/?${sp.toString()}`);
 }
 
 export async function deleteAlumni(id: number): Promise<unknown> {

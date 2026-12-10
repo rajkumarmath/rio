@@ -132,7 +132,9 @@ export interface AlumniPaginatedResponse {
   items: Alumni[];
   total: number;
   page: number;
+  limit?: number;
   size: number;
+  total_pages?: number;
   pages: number;
 }
 

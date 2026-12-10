@@ -1,7 +1,8 @@
 import random
 import smtplib
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, date
 from email.message import EmailMessage
+from typing import Union
 from fastapi import APIRouter, Depends, HTTPException, status, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -18,13 +19,24 @@ router = APIRouter()
 
 class ClaimInitiateRequest(BaseModel):
     srn: str
-    dob: str
+    dob: Union[date, str]
 
 
 class ClaimVerifyRequest(BaseModel):
     srn: str
     otp: str
     password: str
+
+
+class ForgotPasswordInitiateRequest(BaseModel):
+    srn_or_email: str
+    dob: Union[date, str]
+
+
+class ForgotPasswordResetRequest(BaseModel):
+    srn: str
+    otp: str
+    new_password: str
 
 
 def _mask_email(email: str) -> str:
@@ -38,28 +50,33 @@ def _mask_email(email: str) -> str:
     return f"{masked_local}@{domain}"
 
 
-def _send_claim_otp_email(to_email: str, srn: str, otp: str) -> bool:
+def _send_otp_email(to_email: str, srn: str, otp: str, purpose: str = "claim") -> bool:
+    label = "Profile Claim" if purpose == "claim" else "Password Reset"
     if not (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD):
-        print(f"\n[DEV OTP] REVA AlumniSphere Claim OTP for SRN {srn} ({to_email}): {otp}\n")
+        print(f"\n[DEV OTP] REVA AlumniSphere {label} OTP for SRN {srn} ({to_email}): {otp}\n")
         return False
 
     msg = EmailMessage()
-    msg["Subject"] = "REVA AlumniSphere Profile Claim Verification OTP"
+    msg["Subject"] = f"REVA AlumniSphere {label} Verification OTP"
     msg["From"] = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
     msg["To"] = to_email
     msg.set_content(
         f"Hello,\n\n"
-        f"Your 6-digit verification OTP to claim your REVA AlumniSphere profile (SRN: {srn}) is:\n\n"
+        f"Your 6-digit verification OTP for {label.lower()} on REVA AlumniSphere (SRN: {srn}) is:\n\n"
         f"    {otp}\n\n"
         f"This code expires in 10 minutes. If you did not request this, please ignore this email.\n\n"
         f"REVA University Alumni Association (RUAA)"
     )
 
-    with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
-        server.starttls()
-        server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-        server.send_message(msg)
-    return True
+    try:
+        with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
+            server.starttls()
+            server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server.send_message(msg)
+        return True
+    except Exception as exc:
+        print(f"\n[OTP EMAIL FALLBACK] SMTP delivery failed ({exc}). {label} OTP for SRN {srn} ({to_email}): {otp}\n")
+        return False
 
 
 @router.post("/token")
@@ -136,7 +153,7 @@ def initiate_alumni_claim(
     if alumnus.is_claimed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This profile has already been claimed. Please use Sign In."
+            detail="This profile has already been claimed. Please use Sign In or Forgot Password."
         )
 
     if not alumnus.dob or alumnus.dob != parsed_dob:
@@ -157,7 +174,7 @@ def initiate_alumni_claim(
     alumnus.claim_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
     db.commit()
 
-    email_sent = _send_claim_otp_email(target_email, srn, otp)
+    email_sent = _send_otp_email(target_email, srn, otp, purpose="claim")
     masked = _mask_email(target_email)
 
     return {
@@ -222,6 +239,131 @@ def verify_alumni_claim(
         "first_name": alumnus.first_name,
         "last_name": alumnus.last_name,
         "email": alumnus.reva_email or alumnus.email,
+    }
+
+
+@router.post("/forgot-password/initiate")
+def initiate_forgot_password(
+    payload: ForgotPasswordInitiateRequest,
+    db: Session = Depends(get_db)
+):
+    identifier = payload.srn_or_email.strip().lower()
+    parsed_dob = parse_dob(payload.dob)
+    if not identifier or not parsed_dob:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="SRN or registered email and Date of Birth are required."
+        )
+
+    alumnus = db.query(AlumniProfile).filter(
+        or_(
+            func.lower(AlumniProfile.srn) == identifier,
+            func.lower(AlumniProfile.reva_email) == identifier,
+            func.lower(AlumniProfile.personal_email) == identifier,
+            func.lower(AlumniProfile.email) == identifier,
+        )
+    ).first()
+
+    if not alumnus:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No claimed alumni account matches this SRN/email and Date of Birth."
+        )
+
+    if not alumnus.is_claimed:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This profile has not been claimed yet. Please use Claim Profile instead."
+        )
+
+    if not alumnus.dob or alumnus.dob != parsed_dob:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="SRN/email and Date of Birth do not match university records."
+        )
+
+    target_email = alumnus.personal_email or alumnus.reva_email or alumnus.email
+    if not target_email:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No email address on file to deliver password reset OTP."
+        )
+
+    otp = f"{random.randint(0, 999999):06d}"
+    alumnus.claim_otp_hash = get_password_hash(otp)
+    alumnus.claim_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+    db.commit()
+
+    email_sent = _send_otp_email(target_email, alumnus.srn or identifier.upper(), otp, purpose="reset")
+    masked = _mask_email(target_email)
+
+    return {
+        "message": "Password reset OTP sent" if email_sent else f"Password reset OTP generated for {masked} (SMTP not configured; inspect backend console in dev mode).",
+        "masked_email": masked,
+        "srn": alumnus.srn or target_email,
+        "dev_hint": not email_sent,
+    }
+
+
+@router.post("/forgot-password/reset")
+def reset_forgotten_password(
+    payload: ForgotPasswordResetRequest,
+    db: Session = Depends(get_db)
+):
+    identifier = payload.srn.strip().lower()
+    otp = payload.otp.strip()
+    new_password = payload.new_password
+
+    if not identifier or not otp or not new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="SRN, 6-digit OTP, and new password are required."
+        )
+    if len(new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must be at least 8 characters long."
+        )
+
+    alumnus = db.query(AlumniProfile).filter(
+        or_(
+            func.lower(AlumniProfile.srn) == identifier,
+            func.lower(AlumniProfile.reva_email) == identifier,
+            func.lower(AlumniProfile.personal_email) == identifier,
+            func.lower(AlumniProfile.email) == identifier,
+        )
+    ).first()
+
+    if not alumnus:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alumni account not found.")
+    if not alumnus.is_claimed:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Profile is not claimed yet.")
+    if not alumnus.claim_otp_hash or not alumnus.claim_otp_expires_at:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No active password reset OTP. Please initiate reset first.")
+
+    expires_at = alumnus.claim_otp_expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > expires_at:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Password reset OTP has expired. Request a new one.")
+
+    if not verify_password(otp, alumnus.claim_otp_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid 6-digit OTP.")
+
+    alumnus.password_hash = get_password_hash(new_password)
+    alumnus.claim_otp_hash = None
+    alumnus.claim_otp_expires_at = None
+    db.commit()
+    db.refresh(alumnus)
+
+    token = create_access_token(subject=f"alumni:{alumnus.id}")
+    return {
+        "message": "Password reset successful.",
+        "access_token": token,
+        "token_type": "bearer",
+        "alumni_id": alumnus.id,
+        "srn": alumnus.srn,
+        "name": alumnus.name or f"{alumnus.first_name} {alumnus.last_name}".strip(),
     }
 
 

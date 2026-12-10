@@ -1,53 +1,124 @@
 import math
-from fastapi import APIRouter, Depends, Query, HTTPException, status
+from fastapi import APIRouter, Depends, Query, HTTPException, status, Body
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from typing import Optional
 
 from app.database import get_db
-from app.models import AlumniProfile, AdministrativeUser
+from app.models import (
+    AlumniProfile,
+    AdministrativeUser,
+    ReferralPost,
+    EmploymentHistory,
+    EducationHistory,
+)
 from app.schemas.admin_alumni import AlumniAdminPaginatedResponse, AlumniAdminResponse, AlumniCreateUpdate
 from app.api.deps import get_current_admin
 
 router = APIRouter()
 
 
+class BulkDeleteRequest(BaseModel):
+    confirm_phrase: str
+
+
 @router.get("/", response_model=AlumniAdminPaginatedResponse)
 def list_alumni_admin(
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
+    limit: Optional[int] = Query(None, ge=1, le=200),
+    size: Optional[int] = Query(None, ge=1, le=200),
+    search: Optional[str] = None,
     q: Optional[str] = None,
+    program: Optional[str] = None,
+    section: Optional[str] = None,
+    placement_status: Optional[str] = None,
+    claimed_status: Optional[str] = None,
     db: Session = Depends(get_db),
-    admin: AdministrativeUser = Depends(get_current_admin)
+    admin: AdministrativeUser = Depends(get_current_admin),
 ):
+    effective_limit = limit if limit is not None else (size if size is not None else 10)
+    search_term = (search or q or "").strip()
+
     query = db.query(AlumniProfile)
 
-    if q:
-        search = f"%{q}%"
+    if search_term:
+        pat = f"%{search_term}%"
         query = query.filter(
             or_(
-                AlumniProfile.name.ilike(search),
-                AlumniProfile.first_name.ilike(search),
-                AlumniProfile.last_name.ilike(search),
-                AlumniProfile.srn.ilike(search),
-                AlumniProfile.email.ilike(search),
-                AlumniProfile.company.ilike(search),
+                AlumniProfile.name.ilike(pat),
+                AlumniProfile.first_name.ilike(pat),
+                AlumniProfile.last_name.ilike(pat),
+                AlumniProfile.srn.ilike(pat),
+                AlumniProfile.reva_email.ilike(pat),
+                AlumniProfile.personal_email.ilike(pat),
+                AlumniProfile.email.ilike(pat),
+                AlumniProfile.company.ilike(pat),
+                AlumniProfile.contact_no.ilike(pat),
             )
         )
 
-    total = query.count()
-    pages = math.ceil(total / size) if total > 0 else 0
+    if program and program.strip() and program.strip().lower() != "all":
+        query = query.filter(AlumniProfile.program.ilike(f"%{program.strip()}%"))
 
-    offset = (page - 1) * size
-    items = query.order_by(AlumniProfile.id.desc()).offset(offset).limit(size).all()
+    if section and section.strip() and section.strip().lower() != "all":
+        query = query.filter(func.upper(AlumniProfile.section) == section.strip().upper())
+
+    if placement_status and placement_status.strip().lower() != "all":
+        ps = placement_status.strip().lower()
+        if ps == "placed":
+            query = query.filter(AlumniProfile.company.isnot(None), AlumniProfile.company != "")
+        elif ps == "unplaced":
+            query = query.filter(or_(AlumniProfile.company.is_(None), AlumniProfile.company == ""))
+
+    if claimed_status and claimed_status.strip().lower() != "all":
+        cs = claimed_status.strip().lower()
+        if cs == "claimed":
+            query = query.filter(AlumniProfile.is_claimed == True)
+        elif cs == "unclaimed":
+            query = query.filter(AlumniProfile.is_claimed == False)
+
+    total = query.count()
+    pages = math.ceil(total / effective_limit) if total > 0 else 0
+
+    offset = (page - 1) * effective_limit
+    items = query.order_by(AlumniProfile.id.desc()).offset(offset).limit(effective_limit).all()
 
     return AlumniAdminPaginatedResponse(
         items=items,
         total=total,
         page=page,
-        size=size,
-        pages=pages
+        limit=effective_limit,
+        size=effective_limit,
+        total_pages=pages,
+        pages=pages,
     )
+
+
+@router.delete("/bulk-delete")
+@router.post("/delete-all", include_in_schema=False)
+def bulk_delete_all_alumni(
+    payload: BulkDeleteRequest = Body(...),
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    if payload.confirm_phrase.strip() != "DELETE ALL ALUMNI":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid confirmation phrase. Type 'DELETE ALL ALUMNI' exactly to confirm.",
+        )
+
+    try:
+        db.query(ReferralPost).delete(synchronize_session=False)
+        db.query(EmploymentHistory).delete(synchronize_session=False)
+        db.query(EducationHistory).delete(synchronize_session=False)
+        deleted_count = db.query(AlumniProfile).delete(synchronize_session=False)
+        db.commit()
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=f"Bulk delete failed: {str(exc)}")
+
+    return {"deleted_count": int(deleted_count)}
 
 
 @router.get("/{alumni_id}", response_model=AlumniAdminResponse)
