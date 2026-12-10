@@ -13,12 +13,11 @@ export default function Navbar() {
         className="container flex justify-between items-center"
         style={{ minHeight: "88px", padding: "0.75rem 1rem" }}
       >
-        {/* Brand */}
         <Link
           href="/"
           className="flex items-center gap-sm"
           style={{
-            fontSize: "1.45rem",
+            fontSize: "1.4rem",
             fontWeight: 700,
             color: "var(--primary-color)",
             textDecoration: "none",
@@ -27,8 +26,8 @@ export default function Navbar() {
           <Image
             src="/logo.png"
             alt="REVA University Official Crest"
-            width={72}
-            height={72}
+            width={64}
+            height={64}
             style={{ objectFit: "contain" }}
             priority
           />
@@ -41,50 +40,26 @@ export default function Navbar() {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "0.5rem",
+            gap: "0.45rem",
             flexWrap: "wrap",
           }}
         >
-          <Link
-            href="/alumni"
-            className="btn btn-outline"
-            style={{ padding: "0.5rem 0.95rem", fontSize: "0.88rem" }}
-          >
+          <Link href="/alumni" className="btn btn-outline" style={{ padding: "0.5rem 0.9rem", fontSize: "0.86rem" }}>
             Directory
           </Link>
-          <Link
-            href="/mentorship"
-            className="btn btn-outline"
-            style={{ padding: "0.5rem 0.95rem", fontSize: "0.88rem" }}
-          >
+          <Link href="/analytics" className="btn btn-outline" style={{ padding: "0.5rem 0.9rem", fontSize: "0.86rem" }}>
+            Analytics
+          </Link>
+          <Link href="/referrals" className="btn btn-outline" style={{ padding: "0.5rem 0.9rem", fontSize: "0.86rem" }}>
+            Referrals
+          </Link>
+          <Link href="/mentorship" className="btn btn-outline" style={{ padding: "0.5rem 0.9rem", fontSize: "0.86rem" }}>
             Mentorship
           </Link>
-          <Link
-            href="/achievers"
-            className="btn btn-outline"
-            style={{ padding: "0.5rem 0.95rem", fontSize: "0.88rem" }}
-          >
-            Achievers
-          </Link>
-          <Link
-            href="/opportunities"
-            className="btn btn-outline"
-            style={{ padding: "0.5rem 0.95rem", fontSize: "0.88rem" }}
-          >
-            Careers
-          </Link>
-          <Link
-            href="/services"
-            className="btn btn-outline"
-            style={{ padding: "0.5rem 0.95rem", fontSize: "0.88rem" }}
-          >
+          <Link href="/services" className="btn btn-outline" style={{ padding: "0.5rem 0.9rem", fontSize: "0.86rem" }}>
             Services
           </Link>
-          <Link
-            href="/signin"
-            className="btn btn-accent"
-            style={{ padding: "0.55rem 1.25rem", fontSize: "0.88rem" }}
-          >
+          <Link href="/signin" className="btn btn-accent" style={{ padding: "0.55rem 1.2rem", fontSize: "0.86rem" }}>
             Sign In
           </Link>
         </nav>
@@ -121,7 +96,7 @@ export default function Navbar() {
         </button>
       </div>
 
-      {/* Mobile Drawer Menu */}
+      {/* Mobile Drawer */}
       {mobileOpen && (
         <div
           className="mobile-menu"
@@ -133,60 +108,25 @@ export default function Navbar() {
           }}
         >
           <nav style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
-            <Link
-              href="/alumni"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start", padding: "0.75rem 1rem" }}
-            >
+            <Link href="/alumni" onClick={() => setMobileOpen(false)} className="btn btn-outline" style={{ width: "100%", justifyContent: "flex-start" }}>
               Alumni Directory
             </Link>
-            <Link
-              href="/mentorship"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start", padding: "0.75rem 1rem" }}
-            >
+            <Link href="/analytics" onClick={() => setMobileOpen(false)} className="btn btn-outline" style={{ width: "100%", justifyContent: "flex-start" }}>
+              Placement Analytics
+            </Link>
+            <Link href="/referrals" onClick={() => setMobileOpen(false)} className="btn btn-outline" style={{ width: "100%", justifyContent: "flex-start" }}>
+              Job Referrals Board
+            </Link>
+            <Link href="/mentorship" onClick={() => setMobileOpen(false)} className="btn btn-outline" style={{ width: "100%", justifyContent: "flex-start" }}>
               Mentorship Hub
             </Link>
-            <Link
-              href="/achievers"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start", padding: "0.75rem 1rem" }}
-            >
-              Hall of Fame
-            </Link>
-            <Link
-              href="/opportunities"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start", padding: "0.75rem 1rem" }}
-            >
-              Career Board
-            </Link>
-            <Link
-              href="/services"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start", padding: "0.75rem 1rem" }}
-            >
+            <Link href="/services" onClick={() => setMobileOpen(false)} className="btn btn-outline" style={{ width: "100%", justifyContent: "flex-start" }}>
               Alumni Services Desk
             </Link>
-            <Link
-              href="/claim-profile"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-outline"
-              style={{ width: "100%", justifyContent: "flex-start", padding: "0.75rem 1rem", color: "var(--accent-color)" }}
-            >
-              Claim Your Profile Record
+            <Link href="/claim-profile" onClick={() => setMobileOpen(false)} className="btn btn-outline" style={{ width: "100%", justifyContent: "flex-start", color: "var(--accent-color)" }}>
+              Claim Profile (SRN + OTP)
             </Link>
-            <Link
-              href="/signin"
-              onClick={() => setMobileOpen(false)}
-              className="btn btn-accent"
-              style={{ width: "100%", textAlign: "center", padding: "0.75rem 1rem" }}
-            >
+            <Link href="/signin" onClick={() => setMobileOpen(false)} className="btn btn-accent" style={{ width: "100%" }}>
               Sign In to Portal
             </Link>
           </nav>

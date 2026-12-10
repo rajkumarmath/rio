@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAlumniProfile } from "@/lib/api";
-import { getAlumniSession, getAdminSession } from "@/app/actions";
+import { getAlumniSession, getAdminSession, getActiveAuthToken } from "@/app/actions";
 import EditProfileClient from "./EditProfileClient";
 import AlumniAuthGate from "./AlumniAuthGate";
 
@@ -13,11 +13,12 @@ export default async function EditAlumniProfilePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const numId = parseInt(id);
+  const numId = parseInt(id, 10);
+  const authToken = await getActiveAuthToken();
 
   let profile = null;
   try {
-    profile = await getAlumniProfile(numId);
+    profile = await getAlumniProfile(numId, authToken);
   } catch {
     notFound();
   }
@@ -29,12 +30,10 @@ export default async function EditAlumniProfilePage({
   const alumniSession = await getAlumniSession();
   const isAdmin = await getAdminSession();
 
-  // Administrators edit alumni exclusively through the Admin Panel
   if (isAdmin) {
     redirect(`/admin/alumni/${numId}/edit`);
   }
 
-  // Only the real alumni who has claimed their profile can access the editor
   const isAuthorizedAlumnus = Boolean(
     profile.is_claimed &&
     alumniSession &&
@@ -50,12 +49,12 @@ export default async function EditAlumniProfilePage({
       }
     >
       {isAuthorizedAlumnus ? (
-        <EditProfileClient id={id} />
+        <EditProfileClient id={id} authToken={alumniSession?.token} />
       ) : (
         <AlumniAuthGate
           id={id}
-          email={profile.email}
-          name={`${profile.first_name} ${profile.last_name}`}
+          srn={profile.srn}
+          name={profile.name || `${profile.first_name} ${profile.last_name}`}
         />
       )}
     </Suspense>

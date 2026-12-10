@@ -1,210 +1,330 @@
 import math
 from fastapi import APIRouter, Depends, Query, HTTPException, status
-from sqlalchemy.orm import Session
-from sqlalchemy import or_
-from typing import Optional
+from sqlalchemy.orm import Session, joinedload
+from sqlalchemy import or_, func
+from typing import Optional, Dict, Any
 
 from app.database import get_db
-from app.models import AlumniProfile, Department, GraduationBatch, EmploymentHistory
-from app.schemas.alumni import AlumniPaginatedResponse, AlumniPublic, AlumniProfileUpdate
-from app.api.deps import get_current_admin, verify_alumni_or_admin
-from app.models import AdministrativeUser
+from app.models import AlumniProfile, Department, GraduationBatch, EmploymentHistory, AdministrativeUser
+from app.schemas.alumni import (
+    AlumniPaginatedResponse,
+    AlumniPublicOut,
+    AlumniAuthenticatedOut,
+    AlumniPrivateSelfOut,
+    AlumniProfileUpdate,
+)
+from app.api.deps import (
+    get_current_admin,
+    verify_alumni_or_admin,
+    get_optional_current_user,
+)
 
 router = APIRouter()
+
 
 @router.get("/", response_model=AlumniPaginatedResponse)
 @router.get("", response_model=AlumniPaginatedResponse, include_in_schema=False)
 def list_alumni(
     page: int = Query(1, ge=1),
-    size: int = Query(20, ge=1, le=100),
-    q: Optional[str] = None, # Search by name
+    size: Optional[int] = Query(None, ge=1, le=100),
+    limit: Optional[int] = Query(None, ge=1, le=100),
+    q: Optional[str] = None,
+    search: Optional[str] = None,
     year: Optional[int] = None,
     department: Optional[str] = None,
+    program: Optional[str] = None,
+    section: Optional[str] = None,
     company: Optional[str] = None,
     designation: Optional[str] = None,
     location: Optional[str] = None,
     is_mentor: Optional[bool] = None,
+    open_to_mentor: Optional[bool] = None,
+    topic: Optional[str] = None,
     is_claimed: Optional[bool] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ):
-    query = db.query(AlumniProfile)
+    effective_size = limit if limit is not None else (size if size is not None else 20)
+    search_term = (search or q or "").strip()
+    mentor_filter = open_to_mentor if open_to_mentor is not None else is_mentor
 
-    # Filtering logic
-    if q:
-        search = f"%{q}%"
+    query = db.query(AlumniProfile).options(
+        joinedload(AlumniProfile.department),
+        joinedload(AlumniProfile.batch),
+        joinedload(AlumniProfile.employment_history),
+        joinedload(AlumniProfile.education_history),
+    )
+
+    if search_term:
+        pattern = f"%{search_term}%"
         query = query.filter(
             or_(
-                AlumniProfile.first_name.ilike(search),
-                AlumniProfile.last_name.ilike(search),
-                AlumniProfile.email.ilike(search)
+                AlumniProfile.name.ilike(pattern),
+                AlumniProfile.first_name.ilike(pattern),
+                AlumniProfile.last_name.ilike(pattern),
+                AlumniProfile.srn.ilike(pattern),
+                AlumniProfile.company.ilike(pattern),
+                AlumniProfile.job_role.ilike(pattern),
             )
         )
-    
-    if location:
-        query = query.filter(AlumniProfile.location.ilike(f"%{location}%"))
-        
-    if year:
-        query = query.join(AlumniProfile.batch).filter(GraduationBatch.year == year)
-        
-    if department:
-        query = query.join(AlumniProfile.department).filter(Department.name.ilike(f"%{department}%"))
 
-    if is_mentor is not None:
-        query = query.filter(AlumniProfile.is_mentor == is_mentor)
+    if program:
+        prog_pattern = f"%{program.strip()}%"
+        query = query.outerjoin(AlumniProfile.department).filter(
+            or_(
+                AlumniProfile.program.ilike(prog_pattern),
+                Department.name.ilike(prog_pattern),
+                Department.code.ilike(prog_pattern),
+            )
+        )
+    elif department:
+        dept_pattern = f"%{department.strip()}%"
+        query = query.join(AlumniProfile.department).filter(
+            or_(
+                Department.name.ilike(dept_pattern),
+                Department.code.ilike(dept_pattern),
+            )
+        )
+
+    if section:
+        query = query.filter(func.upper(AlumniProfile.section) == section.strip().upper())
+
+    if location:
+        loc_pattern = f"%{location.strip()}%"
+        query = query.filter(
+            or_(
+                AlumniProfile.city.ilike(loc_pattern),
+                AlumniProfile.location.ilike(loc_pattern),
+            )
+        )
+
+    if year:
+        query = query.outerjoin(AlumniProfile.batch).filter(
+            or_(
+                AlumniProfile.batch_year == year,
+                GraduationBatch.year == year,
+            )
+        )
+
+    if mentor_filter is not None:
+        if mentor_filter:
+            query = query.filter(
+                or_(
+                    AlumniProfile.open_to_mentor == True,
+                    AlumniProfile.is_mentor == True,
+                )
+            )
+        else:
+            query = query.filter(
+                AlumniProfile.open_to_mentor == False,
+                AlumniProfile.is_mentor == False,
+            )
 
     if is_claimed is not None:
         query = query.filter(AlumniProfile.is_claimed == is_claimed)
-        
+
     if company or designation:
-        query = query.join(AlumniProfile.employment_history)
-        if company:
-            query = query.filter(EmploymentHistory.company.ilike(f"%{company}%"))
-        if designation:
-            query = query.filter(EmploymentHistory.title.ilike(f"%{designation}%"))
+        comp_pattern = f"%{company.strip()}%" if company else None
+        desig_pattern = f"%{designation.strip()}%" if designation else None
+        query = query.outerjoin(AlumniProfile.employment_history)
+        if comp_pattern:
+            query = query.filter(
+                or_(
+                    AlumniProfile.company.ilike(comp_pattern),
+                    EmploymentHistory.company.ilike(comp_pattern),
+                )
+            )
+        if desig_pattern:
+            query = query.filter(
+                or_(
+                    AlumniProfile.job_role.ilike(desig_pattern),
+                    EmploymentHistory.title.ilike(desig_pattern),
+                )
+            )
 
-    # Predictable sorting by ID to ensure stable pagination
-    query = query.order_by(AlumniProfile.id.desc())
+    query = query.distinct().order_by(AlumniProfile.id.desc())
 
-    total = query.count()
-    pages = math.ceil(total / size) if total > 0 else 0
-    
-    offset = (page - 1) * size
-    items = query.offset(offset).limit(size).all()
+    # Topic filtering on JSON array (handled cross-dialect cleanly for SQLite & PostgreSQL)
+    if topic and topic.strip():
+        target_topic = topic.strip().lower()
+        all_candidates = query.all()
+        filtered = [
+            a for a in all_candidates
+            if a.mentorship_topics and any(target_topic in str(t).lower() for t in a.mentorship_topics)
+        ]
+        total = len(filtered)
+        pages = math.ceil(total / effective_size) if total > 0 else 0
+        offset = (page - 1) * effective_size
+        items = filtered[offset:offset + effective_size]
+    else:
+        total = query.count()
+        pages = math.ceil(total / effective_size) if total > 0 else 0
+        offset = (page - 1) * effective_size
+        items = query.offset(offset).limit(effective_size).all()
+
+    schema_cls = AlumniAuthenticatedOut if current_user is not None else AlumniPublicOut
+    serialized_items = [schema_cls.model_validate(item) for item in items]
 
     return AlumniPaginatedResponse(
-        items=items,
+        items=serialized_items,
         total=total,
         page=page,
-        size=size,
-        pages=pages
+        size=effective_size,
+        pages=pages,
     )
 
-@router.get("/{alumni_id}", response_model=AlumniPublic)
-def get_alumni_profile(alumni_id: int, db: Session = Depends(get_db)):
-    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Alumni profile not found")
-    return profile
 
-@router.delete("/{alumni_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_alumni_profile(
-    alumni_id: int, 
+@router.get("/{alumni_id}")
+def get_alumni_profile(
+    alumni_id: int,
     db: Session = Depends(get_db),
-    admin: AdministrativeUser = Depends(get_current_admin)
+    current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ):
     profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
-    
+
+    if current_user is not None:
+        if current_user["role"] == "admin" or (
+            current_user["role"] == "alumni" and current_user.get("alumni_id") == alumni_id
+        ):
+            return AlumniPrivateSelfOut.model_validate(profile)
+        return AlumniAuthenticatedOut.model_validate(profile)
+
+    return AlumniPublicOut.model_validate(profile)
+
+
+@router.delete("/{alumni_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_alumni_profile(
+    alumni_id: int,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
     db.delete(profile)
     db.commit()
     return None
 
-@router.put("/{alumni_id}/profile", response_model=AlumniPublic)
-@router.put("/{alumni_id}", response_model=AlumniPublic, include_in_schema=False)
-def update_alumni_profile(
-    alumni_id: int,
-    data: AlumniProfileUpdate,
-    db: Session = Depends(get_db),
-    auth_user: dict = Depends(verify_alumni_or_admin)
-):
-    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Alumni profile not found")
 
+def _apply_profile_updates(profile: AlumniProfile, data: AlumniProfileUpdate, db: Session) -> None:
+    if data.name is not None:
+        profile.name = data.name.strip()
+        parts = profile.name.split()
+        if parts:
+            profile.first_name = parts[0][:50]
+            profile.last_name = " ".join(parts[1:])[:50]
     if data.first_name is not None:
         profile.first_name = data.first_name
     if data.last_name is not None:
         profile.last_name = data.last_name
-    if data.phone is not None:
+    if data.first_name is not None or data.last_name is not None:
+        profile.name = f"{profile.first_name} {profile.last_name}".strip()
+
+    if data.contact_no is not None:
+        profile.contact_no = data.contact_no
+        profile.phone = data.contact_no
+    elif data.phone is not None:
         profile.phone = data.phone
-    if data.location is not None:
+        profile.contact_no = data.phone
+
+    if data.city is not None:
+        profile.city = data.city
+        profile.location = data.city
+    elif data.location is not None:
         profile.location = data.location
+        profile.city = data.location
+
     if data.bio is not None:
         profile.bio = data.bio
     if data.linkedin_url is not None:
         profile.linkedin_url = data.linkedin_url
+    if data.github_url is not None:
+        profile.github_url = data.github_url
     if data.avatar_url is not None:
         profile.avatar_url = data.avatar_url
-    if data.is_mentor is not None:
-        profile.is_mentor = data.is_mentor
 
-    # Update or add current employment if company/title provided
-    if data.company or data.title:
+    if data.open_to_mentor is not None:
+        profile.open_to_mentor = data.open_to_mentor
+        profile.is_mentor = data.open_to_mentor
+    elif data.is_mentor is not None:
+        profile.is_mentor = data.is_mentor
+        profile.open_to_mentor = data.is_mentor
+
+    if data.mentorship_topics is not None:
+        profile.mentorship_topics = [t.strip() for t in data.mentorship_topics if str(t).strip()]
+
+    if data.show_package is not None:
+        profile.show_package = data.show_package
+    if data.show_personal_email is not None:
+        profile.show_personal_email = data.show_personal_email
+    if data.show_city is not None:
+        profile.show_city = data.show_city
+
+    if data.company is not None:
+        profile.company = data.company.strip() or None
+
+    resolved_role = data.job_role if data.job_role is not None else data.title
+    if resolved_role is not None:
+        profile.job_role = resolved_role.strip() or None
+
+    if data.company or resolved_role:
         curr_emp = db.query(EmploymentHistory).filter(
-            EmploymentHistory.alumni_id == alumni_id,
-            EmploymentHistory.is_current == True
+            EmploymentHistory.alumni_id == profile.id,
+            EmploymentHistory.is_current == True,
         ).first()
 
         if curr_emp:
             if data.company:
                 curr_emp.company = data.company
-            if data.title:
-                curr_emp.title = data.title
+            if resolved_role:
+                curr_emp.title = resolved_role
         else:
-            new_emp = EmploymentHistory(
-                alumni_id=alumni_id,
-                company=data.company or "Current Organization",
-                title=data.title or "Professional",
-                is_current=True
+            db.add(
+                EmploymentHistory(
+                    alumni_id=profile.id,
+                    company=data.company or profile.company or "Current Organization",
+                    title=resolved_role or profile.job_role or "Professional",
+                    is_current=True,
+                )
             )
-            db.add(new_emp)
 
+
+@router.put("/{alumni_id}/profile", response_model=AlumniPrivateSelfOut)
+@router.put("/{alumni_id}", response_model=AlumniPrivateSelfOut, include_in_schema=False)
+def update_alumni_profile(
+    alumni_id: int,
+    data: AlumniProfileUpdate,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    _apply_profile_updates(profile, data, db)
     db.commit()
     db.refresh(profile)
-    return profile
+    return AlumniPrivateSelfOut.model_validate(profile)
 
-@router.post("/{alumni_id}/claim", response_model=AlumniPublic)
+
+@router.post("/{alumni_id}/claim", response_model=AlumniPrivateSelfOut)
 def claim_alumni_profile(
     alumni_id: int,
     data: Optional[AlumniProfileUpdate] = None,
     db: Session = Depends(get_db),
-    auth_user: dict = Depends(verify_alumni_or_admin)
+    auth_user: dict = Depends(verify_alumni_or_admin),
 ):
     profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
 
     profile.is_claimed = True
-
     if data:
-        if data.first_name is not None:
-            profile.first_name = data.first_name
-        if data.last_name is not None:
-            profile.last_name = data.last_name
-        if data.phone is not None:
-            profile.phone = data.phone
-        if data.location is not None:
-            profile.location = data.location
-        if data.bio is not None:
-            profile.bio = data.bio
-        if data.linkedin_url is not None:
-            profile.linkedin_url = data.linkedin_url
-        if data.avatar_url is not None:
-            profile.avatar_url = data.avatar_url
-        if data.is_mentor is not None:
-            profile.is_mentor = data.is_mentor
-
-        if data.company or data.title:
-            curr_emp = db.query(EmploymentHistory).filter(
-                EmploymentHistory.alumni_id == alumni_id,
-                EmploymentHistory.is_current == True
-            ).first()
-
-            if curr_emp:
-                if data.company:
-                    curr_emp.company = data.company
-                if data.title:
-                    curr_emp.title = data.title
-            else:
-                new_emp = EmploymentHistory(
-                    alumni_id=alumni_id,
-                    company=data.company or "Current Organization",
-                    title=data.title or "Professional",
-                    is_current=True
-                )
-                db.add(new_emp)
+        _apply_profile_updates(profile, data, db)
 
     db.commit()
     db.refresh(profile)
-    return profile
+    return AlumniPrivateSelfOut.model_validate(profile)

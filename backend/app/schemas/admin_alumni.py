@@ -1,44 +1,87 @@
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
+from datetime import date
 from app.schemas.alumni import DepartmentPublic, GraduationBatchPublic, EmploymentHistoryPublic, EducationHistoryPublic
 
-# For creating or updating Alumni
+
+# For creating or updating Alumni via Admin Panel
 class AlumniCreateUpdate(BaseModel):
+    srn: Optional[str] = None
+    name: Optional[str] = None
     first_name: str
     last_name: str
+    section: Optional[str] = None
+    program: Optional[str] = None
+    batch_year: Optional[int] = None
     email: EmailStr
+    reva_email: Optional[str] = None
+    personal_email: Optional[str] = None
     phone: Optional[str] = None
+    contact_no: Optional[str] = None
+    dob: Optional[date] = None
+    permanent_address: Optional[str] = None
+    city: Optional[str] = None
     location: Optional[str] = None
+    company: Optional[str] = None
+    job_role: Optional[str] = None
+    package_lpa: Optional[float] = None
     bio: Optional[str] = None
     linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
     avatar_url: Optional[str] = None
     is_claimed: Optional[bool] = False
     is_mentor: Optional[bool] = False
-    
-    # Simple IDs for relationships for now
+    open_to_mentor: Optional[bool] = False
+    mentorship_topics: Optional[List[str]] = None
+    show_package: Optional[bool] = False
+    show_personal_email: Optional[bool] = False
+    show_city: Optional[bool] = True
+
     department_id: Optional[int] = None
     batch_id: Optional[int] = None
 
+
 class AlumniAdminResponse(BaseModel):
     id: int
+    srn: Optional[str] = None
+    name: Optional[str] = None
     first_name: str
     last_name: str
+    section: Optional[str] = None
+    program: Optional[str] = None
+    batch_year: Optional[int] = None
     email: str
+    reva_email: Optional[str] = None
+    personal_email: Optional[str] = None
     phone: Optional[str] = None
+    contact_no: Optional[str] = None
+    dob: Optional[date] = None
+    permanent_address: Optional[str] = None
+    city: Optional[str] = None
     location: Optional[str] = None
+    company: Optional[str] = None
+    job_role: Optional[str] = None
+    package_lpa: Optional[float] = None
     bio: Optional[str] = None
     linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
     avatar_url: Optional[str] = None
-    is_claimed: Optional[bool] = False
-    is_mentor: Optional[bool] = False
-    
+    is_claimed: bool = False
+    is_mentor: bool = False
+    open_to_mentor: bool = False
+    mentorship_topics: Optional[List[str]] = []
+    show_package: bool = False
+    show_personal_email: bool = False
+    show_city: bool = True
+
     department: Optional[DepartmentPublic] = None
     batch: Optional[GraduationBatchPublic] = None
-    
+
     employment_history: List[EmploymentHistoryPublic] = []
     education_history: List[EducationHistoryPublic] = []
-    
+
     model_config = {"from_attributes": True}
+
 
 class AlumniAdminPaginatedResponse(BaseModel):
     items: List[AlumniAdminResponse]

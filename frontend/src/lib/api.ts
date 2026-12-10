@@ -16,11 +16,10 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
     const response = await fetch(url, {
       ...options,
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
         ...options.headers,
       },
-      // Keep fresh for testing, maybe revalidate later
-      cache: 'no-store'
+      cache: "no-store",
     });
 
     if (!response.ok) {
@@ -39,54 +38,94 @@ async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise
   }
 }
 
-// --- Alumni API ---
+// --- Alumni Types (Aligned with Tiered Backend Schemas) ---
+export interface DepartmentInfo {
+  name: string;
+  code?: string;
+}
+
+export interface GraduationBatchInfo {
+  year: number;
+}
+
+export interface EmploymentRecord {
+  company: string;
+  title: string;
+  start_date?: string;
+  end_date?: string;
+  is_current: boolean;
+}
+
+export interface EducationRecord {
+  degree: string;
+  field_of_study: string;
+  institution: string;
+  start_year?: number;
+  end_year?: number;
+}
+
 export interface Alumni {
   id: number;
+  srn?: string | null;
+  name?: string | null;
   first_name: string;
   last_name: string;
-  email?: string;
-  phone?: string;
-  linkedin_url?: string;
-  avatar_url?: string;
+  section?: string | null;
+  program?: string | null;
+  batch_year?: number | null;
+
+  company?: string | null;
+  job_role?: string | null;
+  package_lpa?: number | null;
+  city?: string | null;
+  location?: string | null;
+  bio?: string | null;
+  linkedin_url?: string | null;
+  github_url?: string | null;
+  avatar_url?: string | null;
+
+  // Present only on authenticated / self / admin responses
+  email?: string | null;
+  reva_email?: string | null;
+  personal_email?: string | null;
+  contact_no?: string | null;
+  phone?: string | null;
+  dob?: string | null;
+  permanent_address?: string | null;
+
   is_claimed?: boolean;
   is_mentor?: boolean;
-  location?: string;
-  bio?: string;
-  department?: { name: string };
-  batch?: { year: number };
-  employment_history: Array<{
-    company: string;
-    title: string;
-    start_date?: string;
-    end_date?: string;
-    is_current: boolean;
-  }>;
-  education_history: Array<{
-    degree: string;
-    field_of_study: string;
-    institution: string;
-    start_year?: number;
-    end_year?: number;
-  }>;
+  open_to_mentor?: boolean;
+  mentorship_topics?: string[];
+
+  show_package?: boolean;
+  show_personal_email?: boolean;
+  show_city?: boolean;
+
+  department?: DepartmentInfo | null;
+  batch?: GraduationBatchInfo | null;
+  employment_history: EmploymentRecord[];
+  education_history: EducationRecord[];
 }
 
 export function getAlumniAvatarUrl(alumnus: {
   avatar_url?: string | null;
   linkedin_url?: string | null;
+  name?: string | null;
   first_name?: string;
   last_name?: string;
 }): string {
   if (alumnus.avatar_url && alumnus.avatar_url.trim()) {
     return alumnus.avatar_url.trim();
   }
+  const displayName = (alumnus.name || `${alumnus.first_name || ""} ${alumnus.last_name || ""}`).trim() || "Alumni";
   if (alumnus.linkedin_url) {
     const match = alumnus.linkedin_url.match(/linkedin\.com\/in\/([a-zA-Z0-9_-]+)/i);
     if (match && match[1]) {
-      return `https://unavatar.io/linkedin/${match[1]}?fallback=https://ui-avatars.com/api/?name=${encodeURIComponent((alumnus.first_name || '') + ' ' + (alumnus.last_name || ''))}&background=ea580c&color=ffffff&bold=true`;
+      return `https://unavatar.io/linkedin/${match[1]}?fallback=https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=ea580c&color=ffffff&bold=true`;
     }
   }
-  const name = `${alumnus.first_name || ''} ${alumnus.last_name || ''}`.trim() || 'Alumni';
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=ea580c&color=ffffff&bold=true`;
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=ea580c&color=ffffff&bold=true`;
 }
 
 export interface AlumniPaginatedResponse {
@@ -97,33 +136,132 @@ export interface AlumniPaginatedResponse {
   pages: number;
 }
 
-export async function getAlumni(params: Record<string, string | number | boolean> = {}) {
+export interface AlumniQueryParams {
+  page?: number;
+  size?: number;
+  limit?: number;
+  q?: string;
+  search?: string;
+  year?: number | string;
+  department?: string;
+  program?: string;
+  section?: string;
+  company?: string;
+  designation?: string;
+  location?: string;
+  is_mentor?: boolean;
+  open_to_mentor?: boolean;
+  topic?: string;
+  is_claimed?: boolean;
+}
+
+export async function getAlumni(
+  params: AlumniQueryParams = {},
+  authToken?: string
+): Promise<AlumniPaginatedResponse> {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
     if (value !== undefined && value !== "") {
-      searchParams.append(key, value.toString());
+      searchParams.append(key, String(value));
     }
   });
   const qs = searchParams.toString();
-  return fetchApi<AlumniPaginatedResponse>(`/api/alumni/${qs ? '?' + qs : ''}`);
+  const headers: Record<string, string> = {};
+  if (authToken) {
+    headers["Authorization"] = `Bearer ${authToken}`;
+  }
+  return fetchApi<AlumniPaginatedResponse>(`/api/alumni/${qs ? "?" + qs : ""}`, { headers });
 }
 
-export async function getAlumniProfile(id: number) {
-  return fetchApi<Alumni>(`/api/alumni/${id}`);
+export async function getAlumniProfile(id: number, authToken?: string): Promise<Alumni> {
+  const headers: Record<string, string> = {};
+  if (authToken) {
+    headers["Authorization"] = `Bearer ${authToken}`;
+  }
+  return fetchApi<Alumni>(`/api/alumni/${id}`, { headers });
 }
 
-export async function updateAlumniProfile(id: number, data: Record<string, any>) {
-  return fetchApi<Alumni>(`/api/alumni/${id}/profile`, {
-    method: 'PUT',
-    body: JSON.stringify(data),
+// --- Placement Analytics API ---
+export interface ProgramPlacementStat {
+  program: string;
+  total: number;
+  placed: number;
+  placement_percentage: number;
+  average_lpa: number | null;
+  highest_lpa: number | null;
+}
+
+export interface SectionPlacementStat {
+  section: string;
+  total: number;
+  placed: number;
+  placement_percentage: number;
+}
+
+export interface CompanyHireStat {
+  company: string;
+  hires: number;
+  average_lpa: number | null;
+  highest_lpa: number | null;
+}
+
+export interface PlacementStats {
+  total_alumni: number;
+  total_placed: number;
+  placement_percentage: number;
+  average_lpa: number | null;
+  median_lpa: number | null;
+  highest_lpa: number | null;
+  mentors_count: number;
+  claimed_count: number;
+  by_program: ProgramPlacementStat[];
+  by_section: SectionPlacementStat[];
+  top_companies: CompanyHireStat[];
+}
+
+export async function getPlacementStats(): Promise<PlacementStats> {
+  return fetchApi<PlacementStats>("/api/stats/placements");
+}
+
+// --- Referrals API ---
+export interface ReferralPost {
+  id: number;
+  alumni_id: number;
+  company: string;
+  role_title: string;
+  job_type: string;
+  apply_link_or_email: string;
+  description: string;
+  created_at: string;
+  is_active: boolean;
+  alumni_name?: string | null;
+  alumni_srn?: string | null;
+  alumni_program?: string | null;
+  alumni_batch_year?: number | null;
+  alumni_linkedin_url?: string | null;
+}
+
+export interface ReferralPaginatedResponse {
+  items: ReferralPost[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
+}
+
+export async function getReferrals(params: {
+  page?: number;
+  limit?: number;
+  company?: string;
+  job_type?: string;
+  search?: string;
+} = {}): Promise<ReferralPaginatedResponse> {
+  const sp = new URLSearchParams();
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== "") sp.append(k, String(v));
   });
-}
-
-export async function claimAlumniProfile(id: number, data?: Record<string, any>) {
-  return fetchApi<Alumni>(`/api/alumni/${id}/claim`, {
-    method: 'POST',
-    body: JSON.stringify(data || {}),
-  });
+  const qs = sp.toString();
+  return fetchApi<ReferralPaginatedResponse>(`/api/referrals/${qs ? "?" + qs : ""}`);
 }
 
 // --- Announcements API ---
@@ -144,11 +282,11 @@ export interface AnnouncementPaginatedResponse {
   pages: number;
 }
 
-export async function getAnnouncements(page = 1, size = 20) {
+export async function getAnnouncements(page = 1, size = 20): Promise<AnnouncementPaginatedResponse> {
   return fetchApi<AnnouncementPaginatedResponse>(`/api/announcements/?page=${page}&size=${size}`);
 }
 
-export async function getAnnouncement(id: number) {
+export async function getAnnouncement(id: number): Promise<Announcement> {
   return fetchApi<Announcement>(`/api/announcements/${id}`);
 }
 
@@ -163,6 +301,6 @@ export interface AssociationInfo {
   initiatives: Array<{ title: string; description: string }>;
 }
 
-export async function getAssociationInfo() {
-  return fetchApi<AssociationInfo>(`/api/association/`);
+export async function getAssociationInfo(): Promise<AssociationInfo> {
+  return fetchApi<AssociationInfo>("/api/association/");
 }

@@ -79,9 +79,13 @@ def test_get_alumni_public_privacy(client, test_alumni_data):
     assert data["location"] == "New York"
     assert "employment_history" in data
     
-    # Check connect fields (email and linkedin_url present for direct connecting)
-    assert "email" in data
-    # Check strict privacy (no phone or password hash)
+    # Strict PII protection: NEVER expose emails, phone, dob, permanent_address, or password_hash publicly
+    assert "email" not in data
+    assert "reva_email" not in data
+    assert "personal_email" not in data
+    assert "contact_no" not in data
+    assert "dob" not in data
+    assert "permanent_address" not in data
     assert "phone" not in data
     assert "password_hash" not in data
 

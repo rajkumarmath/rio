@@ -1,7 +1,6 @@
 import uuid
 import os
-import shutil
-from fastapi import APIRouter, Depends, UploadFile, File, HTTPException, status
+from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_admin, get_db
 from app.models import AdministrativeUser
@@ -10,7 +9,8 @@ from app.services.importer import process_file_preview, perform_import, UPLOAD_D
 
 router = APIRouter()
 
-MAX_FILE_SIZE = 5 * 1024 * 1024  # 5MB
+MAX_FILE_SIZE = 10 * 1024 * 1024  # 10MB
+
 
 @router.post("/preview", response_model=PreviewResponse)
 async def preview_import(
@@ -18,22 +18,22 @@ async def preview_import(
     db: Session = Depends(get_db),
     admin: AdministrativeUser = Depends(get_current_admin)
 ):
-    if not file.filename.endswith((".csv", ".xlsx", ".xls")):
+    if not file.filename or not file.filename.lower().endswith((".csv", ".xlsx", ".xls")):
         raise HTTPException(status_code=400, detail="Invalid file format. Only CSV and Excel are supported.")
-        
+
     file_content = bytearray()
-    while chunk := await file.read(1024 * 1024):  # Read in 1MB chunks
+    while chunk := await file.read(1024 * 1024):
         file_content.extend(chunk)
         if len(file_content) > MAX_FILE_SIZE:
-            raise HTTPException(status_code=400, detail="File too large. Maximum size is 5MB.")
-        
-    # Generate a unique temp ID
-    file_id = f"{uuid.uuid4()}_{file.filename}"
+            raise HTTPException(status_code=400, detail="File too large. Maximum size is 10MB.")
+
+    safe_filename = os.path.basename(file.filename)
+    file_id = f"{uuid.uuid4()}_{safe_filename}"
     file_path = os.path.join(UPLOAD_DIR, file_id)
-    
+
     with open(file_path, "wb") as f:
         f.write(file_content)
-        
+
     try:
         response = process_file_preview(file_path, db)
         return response
@@ -41,6 +41,7 @@ async def preview_import(
         if os.path.exists(file_path):
             os.remove(file_path)
         raise HTTPException(status_code=400, detail=f"Error parsing file: {str(e)}")
+
 
 @router.post("/import", response_model=ImportResponse)
 def execute_import(

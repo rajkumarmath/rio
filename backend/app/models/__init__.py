@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Date, DateTime, ForeignKey, Boolean, JSON
+from sqlalchemy import Column, Integer, String, Text, Date, DateTime, ForeignKey, Boolean, Float, JSON, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.database import Base
@@ -38,20 +38,50 @@ class AlumniProfile(Base):
     __tablename__ = "alumni_profiles"
 
     id = Column(Integer, primary_key=True, index=True)
+    srn = Column(String(30), unique=True, index=True, nullable=True)
+    name = Column(String(120), nullable=True)
     first_name = Column(String(50), nullable=False)
-    last_name = Column(String(50), nullable=False)
-    email = Column(String(100), unique=True, index=True, nullable=False)
-    phone = Column(String(20))
-    location = Column(String(100))
-    bio = Column(Text)
-    linkedin_url = Column(String(255))
-    avatar_url = Column(String(500))
+    last_name = Column(String(50), nullable=False, default="")
+    section = Column(String(20), nullable=True)
+    program = Column(String(50), index=True, nullable=True)
+    batch_year = Column(Integer, index=True, nullable=True)
+
+    # Contact & PII fields (protected by tiered response schemas)
+    email = Column(String(120), unique=True, index=True, nullable=False)
+    reva_email = Column(String(120), index=True, nullable=True)
+    personal_email = Column(String(120), index=True, nullable=True)
+    contact_no = Column(String(30), nullable=True)
+    phone = Column(String(30), nullable=True)
+    dob = Column(Date, nullable=True)
+    permanent_address = Column(Text, nullable=True)
+    city = Column(String(100), nullable=True)
+    location = Column(String(100), nullable=True)
+
+    # Career & Engagement fields
+    company = Column(String(150), index=True, nullable=True)
+    job_role = Column(String(120), nullable=True)
+    package_lpa = Column(Float, nullable=True)
+    bio = Column(Text, nullable=True)
+    linkedin_url = Column(String(255), nullable=True)
+    github_url = Column(String(255), nullable=True)
+    avatar_url = Column(String(500), nullable=True)
+
+    # Authentication & OTP Claim Verification
     password_hash = Column(String(255), nullable=True)
-    is_claimed = Column(Boolean, default=False)
-    is_mentor = Column(Boolean, default=False)
-    
-    department_id = Column(Integer, ForeignKey("departments.id"))
-    batch_id = Column(Integer, ForeignKey("graduation_batches.id"))
+    is_claimed = Column(Boolean, default=False, nullable=False)
+    claim_otp_hash = Column(String(255), nullable=True)
+    claim_otp_expires_at = Column(DateTime(timezone=True), nullable=True)
+
+    # Mentorship & Tiered Privacy Toggles
+    is_mentor = Column(Boolean, default=False, nullable=False)
+    open_to_mentor = Column(Boolean, default=False, index=True, nullable=False)
+    mentorship_topics = Column(JSON, nullable=True)
+    show_package = Column(Boolean, default=False, nullable=False)
+    show_personal_email = Column(Boolean, default=False, nullable=False)
+    show_city = Column(Boolean, default=True, nullable=False)
+
+    department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
+    batch_id = Column(Integer, ForeignKey("graduation_batches.id"), nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -60,6 +90,13 @@ class AlumniProfile(Base):
     batch = relationship("GraduationBatch", back_populates="alumni")
     education_history = relationship("EducationHistory", back_populates="alumni", cascade="all, delete-orphan")
     employment_history = relationship("EmploymentHistory", back_populates="alumni", cascade="all, delete-orphan")
+    referrals = relationship("ReferralPost", back_populates="alumni", cascade="all, delete-orphan")
+
+    __table_args__ = (
+        Index("ix_alumni_program_batch_year", "program", "batch_year"),
+    )
+
+Alumni = AlumniProfile
 
 class EducationHistory(Base):
     __tablename__ = "education_history"
@@ -86,6 +123,21 @@ class EmploymentHistory(Base):
     is_current = Column(Boolean, default=False)
 
     alumni = relationship("AlumniProfile", back_populates="employment_history")
+
+class ReferralPost(Base):
+    __tablename__ = "referral_posts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    alumni_id = Column(Integer, ForeignKey("alumni_profiles.id"), nullable=False, index=True)
+    company = Column(String(150), nullable=False, index=True)
+    role_title = Column(String(150), nullable=False)
+    job_type = Column(String(50), nullable=False)  # "Internship" or "Full-Time"
+    apply_link_or_email = Column(String(255), nullable=False)
+    description = Column(Text, nullable=False)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    is_active = Column(Boolean, default=True, nullable=False)
+
+    alumni = relationship("AlumniProfile", back_populates="referrals")
 
 class Announcement(Base):
     __tablename__ = "announcements"

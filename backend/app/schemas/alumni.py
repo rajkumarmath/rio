@@ -1,14 +1,18 @@
-from pydantic import BaseModel
-from typing import List, Optional
+from pydantic import BaseModel, model_validator
+from typing import List, Optional, Union
 from datetime import date
+
 
 class DepartmentPublic(BaseModel):
     name: str
+    code: Optional[str] = None
     model_config = {"from_attributes": True}
+
 
 class GraduationBatchPublic(BaseModel):
     year: int
     model_config = {"from_attributes": True}
+
 
 class EmploymentHistoryPublic(BaseModel):
     company: str
@@ -18,6 +22,7 @@ class EmploymentHistoryPublic(BaseModel):
     is_current: bool
     model_config = {"from_attributes": True}
 
+
 class EducationHistoryPublic(BaseModel):
     degree: str
     field_of_study: str
@@ -26,40 +31,177 @@ class EducationHistoryPublic(BaseModel):
     end_year: Optional[int] = None
     model_config = {"from_attributes": True}
 
-class AlumniPublic(BaseModel):
+
+class AlumniPublicOut(BaseModel):
+    """
+    Strict public response schema:
+    MUST NEVER return contact_no, dob, personal_email, reva_email, email, phone, or permanent_address.
+    Respects show_package and show_city toggles.
+    """
     id: int
+    srn: Optional[str] = None
+    name: Optional[str] = None
     first_name: str
     last_name: str
-    email: Optional[str] = None
-    linkedin_url: Optional[str] = None
-    avatar_url: Optional[str] = None
-    is_claimed: Optional[bool] = False
-    is_mentor: Optional[bool] = False
+    section: Optional[str] = None
+    program: Optional[str] = None
+    batch_year: Optional[int] = None
+
+    company: Optional[str] = None
+    job_role: Optional[str] = None
+    package_lpa: Optional[float] = None
+    city: Optional[str] = None
     location: Optional[str] = None
     bio: Optional[str] = None
-    
-    # We will compute these or use relationships
+    linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+    is_claimed: bool = False
+    is_mentor: bool = False
+    open_to_mentor: bool = False
+    mentorship_topics: Optional[List[str]] = []
+
+    show_package: bool = False
+    show_city: bool = True
+
     department: Optional[DepartmentPublic] = None
     batch: Optional[GraduationBatchPublic] = None
-    
+
     employment_history: List[EmploymentHistoryPublic] = []
     education_history: List[EducationHistoryPublic] = []
+
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def enforce_public_privacy(self):
+        if not self.name:
+            self.name = f"{self.first_name} {self.last_name}".strip()
+        if not self.show_package:
+            self.package_lpa = None
+        if not self.show_city:
+            self.city = None
+            self.location = None
+        elif not self.city and self.location:
+            self.city = self.location
+        if self.mentorship_topics is None:
+            self.mentorship_topics = []
+        # Sync legacy is_mentor with open_to_mentor
+        mentor_flag = bool(self.open_to_mentor or self.is_mentor)
+        self.open_to_mentor = mentor_flag
+        self.is_mentor = mentor_flag
+        return self
+
+
+# Backward compatibility alias
+AlumniPublic = AlumniPublicOut
+
+
+class AlumniAuthenticatedOut(AlumniPublicOut):
+    """
+    Visible to signed-in alumni/students:
+    Includes institutional reva_email and conditionally personal_email (if show_personal_email == True).
+    Still NEVER exposes contact_no, dob, or permanent_address.
+    """
+    reva_email: Optional[str] = None
+    personal_email: Optional[str] = None
+    show_personal_email: bool = False
+
+    @model_validator(mode="after")
+    def enforce_authenticated_privacy(self):
+        if not self.show_personal_email:
+            self.personal_email = None
+        return self
+
+
+class AlumniPrivateSelfOut(BaseModel):
+    """
+    Full profile schema strictly for the authenticated profile owner or Admin.
+    """
+    id: int
+    srn: Optional[str] = None
+    name: Optional[str] = None
+    first_name: str
+    last_name: str
+    section: Optional[str] = None
+    program: Optional[str] = None
+    batch_year: Optional[int] = None
+
+    email: Optional[str] = None
+    reva_email: Optional[str] = None
+    personal_email: Optional[str] = None
+    contact_no: Optional[str] = None
+    phone: Optional[str] = None
+    dob: Optional[date] = None
+    permanent_address: Optional[str] = None
+    city: Optional[str] = None
+    location: Optional[str] = None
+
+    company: Optional[str] = None
+    job_role: Optional[str] = None
+    package_lpa: Optional[float] = None
+    bio: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
+    avatar_url: Optional[str] = None
+
+    is_claimed: bool = False
+    is_mentor: bool = False
+    open_to_mentor: bool = False
+    mentorship_topics: Optional[List[str]] = []
+
+    show_package: bool = False
+    show_personal_email: bool = False
+    show_city: bool = True
+
+    department: Optional[DepartmentPublic] = None
+    batch: Optional[GraduationBatchPublic] = None
+
+    employment_history: List[EmploymentHistoryPublic] = []
+    education_history: List[EducationHistoryPublic] = []
+
+    model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def normalize_fields(self):
+        if not self.name:
+            self.name = f"{self.first_name} {self.last_name}".strip()
+        if self.mentorship_topics is None:
+            self.mentorship_topics = []
+        mentor_flag = bool(self.open_to_mentor or self.is_mentor)
+        self.open_to_mentor = mentor_flag
+        self.is_mentor = mentor_flag
+        return self
+
+
+AlumniAdminOut = AlumniPrivateSelfOut
+
 
 class AlumniProfileUpdate(BaseModel):
     first_name: Optional[str] = None
     last_name: Optional[str] = None
+    name: Optional[str] = None
     phone: Optional[str] = None
+    contact_no: Optional[str] = None
     location: Optional[str] = None
+    city: Optional[str] = None
     bio: Optional[str] = None
     linkedin_url: Optional[str] = None
+    github_url: Optional[str] = None
     avatar_url: Optional[str] = None
     is_mentor: Optional[bool] = None
+    open_to_mentor: Optional[bool] = None
+    mentorship_topics: Optional[List[str]] = None
     company: Optional[str] = None
+    job_role: Optional[str] = None
     title: Optional[str] = None
+    show_package: Optional[bool] = None
+    show_personal_email: Optional[bool] = None
+    show_city: Optional[bool] = None
+
 
 class AlumniPaginatedResponse(BaseModel):
-    items: List[AlumniPublic]
+    items: List[Union[AlumniAuthenticatedOut, AlumniPublicOut]]
     total: int
     page: int
     size: int

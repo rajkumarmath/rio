@@ -1,209 +1,329 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useActionState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { getAlumni, Alumni, getAlumniAvatarUrl } from "@/lib/api";
+import { initiateClaimAction, verifyClaimAction, ActionState } from "@/app/actions";
 
 export default function ClaimProfileClient() {
-  const searchParams = useSearchParams();
-  const initialQuery = searchParams.get("email") || searchParams.get("q") || "";
+  const [initState, initFormAction, isInitPending] = useActionState<ActionState | null, FormData>(
+    initiateClaimAction,
+    null
+  );
+  const [verifyState, verifyFormAction, isVerifyPending] = useActionState<ActionState | null, FormData>(
+    verifyClaimAction,
+    null
+  );
 
-  const [query, setQuery] = useState(initialQuery);
-  const [loading, setLoading] = useState(false);
-  const [results, setResults] = useState<Alumni[]>([]);
-  const [searched, setSearched] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [srn, setSrn] = useState("");
+  const [dob, setDob] = useState("");
+  const [otp, setOtp] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [resetToStep1, setResetToStep1] = useState(false);
 
-  useEffect(() => {
-    if (initialQuery) {
-      performSearch(initialQuery);
-    }
-  }, [initialQuery]);
-
-  const performSearch = async (searchTerm: string) => {
-    if (!searchTerm.trim()) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await getAlumni({ q: searchTerm.trim(), size: 20 });
-      setResults(res.items || []);
-      setSearched(true);
-    } catch (err: any) {
-      setError(err?.message || "Failed to search profiles");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    performSearch(query);
-  };
+  const stepTwoActive = Boolean(initState?.success && initState?.srn && !resetToStep1);
+  const verifiedSrn = initState?.srn || srn.trim().toUpperCase();
 
   return (
-    <div className="container py-lg" style={{ maxWidth: '850px', margin: '0 auto' }}>
-      <div className="card mb-lg" style={{ padding: '2.5rem' }}>
-        <div className="text-center mb-md">
-          <span className="badge-reva-navy mb-xs">ALUMNI ONBOARDING</span>
-          <h1 style={{ fontSize: '2.2rem', marginTop: '0.5rem', color: 'var(--primary-color)' }}>
-            Claim Your Alumni Profile
-          </h1>
-          <p className="text-secondary" style={{ maxWidth: '600px', margin: '0.5rem auto 0' }}>
-            Find your student/graduation record from REVA University. Once claimed, you can personalize your circular LinkedIn profile picture, current company, and mentorship settings.
-          </p>
-        </div>
-
-        {/* Search Bar */}
-        <form onSubmit={handleSearchSubmit} className="flex gap-sm mt-md">
-          <input
-            type="text"
-            className="input-field"
-            placeholder="Search by your full name or registered email..."
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            style={{ fontSize: '1.05rem', padding: '1rem 1.25rem' }}
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn btn-accent"
-            style={{ padding: '0 2rem', whiteSpace: 'nowrap' }}
+    <div className="container py-lg" style={{ maxWidth: "680px", margin: "0 auto" }}>
+      <div
+        className="card"
+        style={{
+          padding: "2.5rem",
+          background: "#0f172a",
+          color: "#f8fafc",
+          border: "1px solid #334155",
+        }}
+      >
+        <div className="text-center mb-lg">
+          <span
+            style={{
+              display: "inline-block",
+              padding: "0.25rem 0.75rem",
+              borderRadius: "4px",
+              background: "#1e293b",
+              border: "1px solid #475569",
+              color: "#fb923c",
+              fontSize: "0.75rem",
+              fontWeight: 700,
+              letterSpacing: "0.5px",
+            }}
           >
-            {loading ? "Searching..." : "Find My Record"}
-          </button>
-        </form>
-      </div>
-
-      {/* Results */}
-      {error && (
-        <div className="card text-center mb-md" style={{ color: '#dc2626' }}>
-          {error}
-        </div>
-      )}
-
-      {loading && (
-        <div className="card text-center py-lg text-secondary">
-          Searching REVA University Alumni database...
-        </div>
-      )}
-
-      {!loading && searched && results.length === 0 && (
-        <div className="card text-center py-lg text-secondary">
-          <p style={{ fontSize: '1.1rem', marginBottom: '0.5rem' }}>
-            No matching alumni profile found for &ldquo;{query}&rdquo;.
-          </p>
-          <p className="text-sm">
-            Try searching by only your first name or check with the alumni coordinator at{" "}
-            <a href="mailto:alumni@reva.edu.in">alumni@reva.edu.in</a>.
+            SECURE 2-STEP IDENTITY VERIFICATION
+          </span>
+          <h1 style={{ fontSize: "2.1rem", marginTop: "0.65rem", color: "#ffffff" }}>
+            Claim Your REVA Alumni Profile
+          </h1>
+          <p className="text-sm mt-xs" style={{ color: "#cbd5e1", maxWidth: "520px", margin: "0.5rem auto 0" }}>
+            Verify your Student Registration Number (SRN) and Date of Birth, then confirm the 6-digit OTP sent to your registered email.
           </p>
         </div>
-      )}
 
-      {!loading && results.length > 0 && (
-        <div className="flex flex-col gap-md">
-          <div className="flex justify-between items-center">
-            <h2 style={{ fontSize: '1.25rem' }}>Matching Alumni Records ({results.length})</h2>
-            <span className="text-sm text-secondary">Select your profile to claim and update</span>
+        {/* Step Indicator */}
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: "0.75rem",
+            marginBottom: "1.75rem",
+          }}
+        >
+          <div
+            style={{
+              padding: "0.75rem 1rem",
+              borderRadius: "6px",
+              background: !stepTwoActive ? "#1e293b" : "#020617",
+              border: !stepTwoActive ? "1px solid #ea580c" : "1px solid #334155",
+            }}
+          >
+            <div className="text-xs font-semibold" style={{ color: !stepTwoActive ? "#fb923c" : "#94a3b8" }}>
+              STEP 1
+            </div>
+            <div className="text-sm font-semibold" style={{ color: "#f8fafc" }}>
+              Verify SRN &amp; Date of Birth
+            </div>
           </div>
 
-          <div className="grid gap-md">
-            {results.map((alumnus) => {
-              const avatar = getAlumniAvatarUrl(alumnus);
-              const currEmp = alumnus.employment_history?.find((e) => e.is_current) || alumnus.employment_history?.[0];
+          <div
+            style={{
+              padding: "0.75rem 1rem",
+              borderRadius: "6px",
+              background: stepTwoActive ? "#1e293b" : "#020617",
+              border: stepTwoActive ? "1px solid #ea580c" : "1px solid #334155",
+            }}
+          >
+            <div className="text-xs font-semibold" style={{ color: stepTwoActive ? "#fb923c" : "#94a3b8" }}>
+              STEP 2
+            </div>
+            <div className="text-sm font-semibold" style={{ color: "#f8fafc" }}>
+              Enter Email OTP &amp; Set Password
+            </div>
+          </div>
+        </div>
 
-              return (
-                <div
-                  key={alumnus.id}
-                  className="card flex items-center justify-between"
-                  style={{
-                    padding: '1.5rem',
-                    flexWrap: 'wrap',
-                    gap: '1rem',
-                  }}
-                >
-                  <div className="flex items-center gap-md">
-                    {/* Circular Avatar */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={avatar}
-                      alt={`${alumnus.first_name} ${alumnus.last_name}`}
-                      className="avatar-circle"
-                      style={{ width: '64px', height: '64px' }}
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(alumnus.first_name + ' ' + alumnus.last_name)}&background=ea580c&color=ffffff&bold=true`;
-                      }}
-                    />
+        {/* Step 1: SRN + DOB */}
+        {!stepTwoActive && (
+          <form
+            action={(fd) => {
+              setResetToStep1(false);
+              initFormAction(fd);
+            }}
+            className="flex flex-col gap-md"
+          >
+            <input type="text" name="_hp_security_check" style={{ display: "none" }} tabIndex={-1} autoComplete="off" />
 
-                    <div>
-                      <div className="flex items-center gap-xs">
-                        <h3 style={{ fontSize: '1.2rem', margin: 0 }}>
-                          {alumnus.first_name} {alumnus.last_name}
-                        </h3>
-                        {alumnus.is_claimed ? (
-                          <span className="badge-claimed">Claimed</span>
-                        ) : (
-                          <span className="tag" style={{ fontSize: '0.7rem', padding: '0.2rem 0.5rem' }}>
-                            Unclaimed Record
-                          </span>
-                        )}
-                        {alumnus.is_mentor && <span className="badge-mentor">Mentor</span>}
-                      </div>
+            {initState?.error && (
+              <div
+                style={{
+                  padding: "0.85rem 1rem",
+                  borderRadius: "6px",
+                  background: "#450a0a",
+                  border: "1px solid #dc2626",
+                  color: "#fca5a5",
+                  fontSize: "0.9rem",
+                  fontWeight: 500,
+                }}
+              >
+                {initState.error}
+              </div>
+            )}
 
-                      <p className="text-secondary text-sm mt-xs">
-                        {alumnus.department?.name || "REVA University"}
-                        {alumnus.batch?.year ? ` &bull; Class of ${alumnus.batch.year}` : ""}
-                      </p>
+            <div>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+                University SRN (Student Registration Number)
+              </label>
+              <input
+                type="text"
+                name="srn"
+                required
+                className="input-field"
+                placeholder="e.g. R22EA001"
+                value={srn}
+                onChange={(e) => setSrn(e.target.value.toUpperCase())}
+                style={{
+                  background: "#020617",
+                  color: "#ffffff",
+                  borderColor: "#334155",
+                  textTransform: "uppercase",
+                }}
+              />
+            </div>
 
-                      {currEmp && (
-                        <div className="flex items-center gap-xs text-sm font-semibold mt-xs" style={{ color: 'var(--primary-color)' }}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
-                          <span>{currEmp.title} at {currEmp.company}</span>
-                        </div>
-                      )}
+            <div>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+                Date of Birth
+              </label>
+              <input
+                type="date"
+                name="dob"
+                required
+                className="input-field"
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                style={{
+                  background: "#020617",
+                  color: "#ffffff",
+                  borderColor: "#334155",
+                }}
+              />
+              <span className="text-xs mt-xs block" style={{ color: "#94a3b8" }}>
+                Must match your official REVA University registrar record.
+              </span>
+            </div>
 
-                      {alumnus.location && (
-                        <div className="flex items-center gap-xs text-secondary text-sm mt-xs">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
-                          <span>{alumnus.location}</span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+            <button
+              type="submit"
+              disabled={isInitPending}
+              className="btn btn-accent mt-sm"
+              style={{ width: "100%", padding: "0.9rem", fontSize: "0.95rem" }}
+            >
+              {isInitPending ? "Verifying University Record..." : "Send 6-Digit Verification OTP"}
+            </button>
+          </form>
+        )}
 
-                  <div className="flex items-center gap-sm">
-                    <Link
-                      href={`/alumni/${alumnus.id}`}
-                      className="btn btn-outline"
-                      style={{ padding: '0.6rem 1.2rem', fontSize: '0.88rem' }}
-                    >
-                      View Public Card
-                    </Link>
+        {/* Step 2: OTP + Password */}
+        {stepTwoActive && (
+          <form action={verifyFormAction} className="flex flex-col gap-md">
+            <input type="hidden" name="srn" value={verifiedSrn} />
 
-                    {alumnus.is_claimed ? (
-                      <Link
-                        href={`/signin`}
-                        className="btn btn-outline"
-                        style={{ padding: '0.6rem 1.2rem', fontSize: '0.88rem', color: 'var(--primary-color)' }}
-                      >
-                        Claimed (Sign In)
-                      </Link>
-                    ) : (
-                      <Link
-                        href={`/alumni/${alumnus.id}/edit?claimed=1`}
-                        className="btn btn-accent"
-                        style={{ padding: '0.6rem 1.4rem', fontSize: '0.88rem' }}
-                      >
-                        Claim Profile
-                      </Link>
-                    )}
-                  </div>
+            <div
+              style={{
+                padding: "0.9rem 1rem",
+                borderRadius: "6px",
+                background: "#1e293b",
+                border: "1px solid #3b82f6",
+                color: "#dbeafe",
+                fontSize: "0.9rem",
+              }}
+            >
+              <div>
+                OTP dispatched for <strong>{verifiedSrn}</strong> to{" "}
+                <strong>{initState?.masked_email}</strong>.
+              </div>
+              {initState?.dev_hint && (
+                <div className="text-xs mt-xs" style={{ color: "#fb923c" }}>
+                  Development Mode: SMTP is not configured; check the backend server terminal for the 6-digit OTP.
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
+
+            {verifyState?.error && (
+              <div
+                style={{
+                  padding: "0.85rem 1rem",
+                  borderRadius: "6px",
+                  background: "#450a0a",
+                  border: "1px solid #dc2626",
+                  color: "#fca5a5",
+                  fontSize: "0.9rem",
+                  fontWeight: 500,
+                }}
+              >
+                {verifyState.error}
+              </div>
+            )}
+
+            <div>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+                6-Digit Email OTP
+              </label>
+              <input
+                type="text"
+                name="otp"
+                required
+                maxLength={6}
+                pattern="\d{6}"
+                className="input-field"
+                placeholder="Enter 6-digit code"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                style={{
+                  background: "#020617",
+                  color: "#ffffff",
+                  borderColor: "#334155",
+                  letterSpacing: "4px",
+                  fontWeight: 700,
+                  fontSize: "1.1rem",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+                Create Account Password (min 8 characters)
+              </label>
+              <input
+                type="password"
+                name="password"
+                required
+                minLength={8}
+                className="input-field"
+                placeholder="Choose a strong password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={{
+                  background: "#020617",
+                  color: "#ffffff",
+                  borderColor: "#334155",
+                }}
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
+                Confirm Password
+              </label>
+              <input
+                type="password"
+                name="confirm_password"
+                required
+                minLength={8}
+                className="input-field"
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                style={{
+                  background: "#020617",
+                  color: "#ffffff",
+                  borderColor: "#334155",
+                }}
+              />
+            </div>
+
+            <div className="flex gap-sm mt-xs" style={{ flexWrap: "wrap" }}>
+              <button
+                type="button"
+                onClick={() => setResetToStep1(true)}
+                className="btn btn-outline"
+                style={{ background: "#020617", color: "#cbd5e1", borderColor: "#334155" }}
+              >
+                ← Change SRN
+              </button>
+              <button
+                type="submit"
+                disabled={isVerifyPending}
+                className="btn btn-accent"
+                style={{ flex: 1, padding: "0.9rem" }}
+              >
+                {isVerifyPending ? "Verifying OTP..." : "Verify OTP & Claim Profile"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div
+          className="flex justify-between items-center mt-lg pt-md"
+          style={{ borderTop: "1px solid #1e293b", flexWrap: "wrap", gap: "0.75rem" }}
+        >
+          <Link href="/alumni" className="text-sm" style={{ color: "#94a3b8" }}>
+            ← Browse Alumni Directory
+          </Link>
+          <Link href="/signin" className="text-sm font-semibold" style={{ color: "#fb923c" }}>
+            Already Claimed? Sign In →
+          </Link>
         </div>
-      )}
+      </div>
     </div>
   );
 }

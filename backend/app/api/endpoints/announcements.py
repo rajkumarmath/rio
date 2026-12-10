@@ -63,6 +63,48 @@ def get_announcement(announcement_id: int, db: Session = Depends(get_db)):
 
 # --- ADMIN ROUTES ---
 
+@router.get("/admin/all", response_model=AnnouncementPaginatedResponse)
+def list_announcements_admin(
+    page: int = Query(1, ge=1),
+    size: int = Query(20, ge=1, le=100),
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin)
+):
+    query = db.query(Announcement).order_by(Announcement.posted_at.desc())
+    total = query.count()
+    pages = math.ceil(total / size) if total > 0 else 0
+    offset = (page - 1) * size
+    items = query.offset(offset).limit(size).all()
+
+    formatted_items = []
+    for item in items:
+        public_item = AnnouncementPublic.model_validate(item)
+        public_item.author_username = item.author.username if item.author else "Admin"
+        formatted_items.append(public_item)
+
+    return AnnouncementPaginatedResponse(
+        items=formatted_items,
+        total=total,
+        page=page,
+        size=size,
+        pages=pages
+    )
+
+
+@router.get("/admin/{announcement_id}", response_model=AnnouncementPublic)
+def get_announcement_admin(
+    announcement_id: int,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin)
+):
+    announcement = db.query(Announcement).filter(Announcement.id == announcement_id).first()
+    if not announcement:
+        raise HTTPException(status_code=404, detail="Announcement not found")
+    public_item = AnnouncementPublic.model_validate(announcement)
+    public_item.author_username = announcement.author.username if announcement.author else "Admin"
+    return public_item
+
+
 @router.post("/", response_model=AnnouncementPublic, status_code=status.HTTP_201_CREATED)
 def create_announcement(
     data: AnnouncementCreate,

@@ -1,0 +1,349 @@
+import io
+from datetime import date, datetime
+import openpyxl
+from fastapi.testclient import TestClient
+
+from main import app
+from app.database import get_db
+from app.models import AlumniProfile, ReferralPost
+from app.core.security import create_access_token
+
+
+def _make_fresh_client(db_session):
+    def override_get_db():
+        try:
+            yield db_session
+        finally:
+            pass
+
+    app.dependency_overrides[get_db] = override_get_db
+    return TestClient(app)
+
+
+def _build_reva_multisheet_xlsx() -> bytes:
+    wb = openpyxl.Workbook()
+
+    # Sheet 1: AIML with merged title banner rows 1-4 and header on row 5
+    ws1 = wb.active
+    ws1.title = "AIML"
+    ws1.append(["REVA UNIVERSITY - SCHOOL OF COMPUTER SCIENCE & ENGINEERING"])
+    ws1.append(["2026 Final Year Students Placement & Alumni Cell Master Sheet"])
+    ws1.append([])
+    ws1.append([])
+    ws1.append([
+        "SRN",
+        "Name",
+        "Section",
+        "REVA Mail Id",
+        "Personal Email-id",
+        "Contact No",
+        "Date of Birth [dd/mm/yyyy]",
+        "Placement Details (Name of the Company, Package offered)",
+        "Package (LPA)",
+        "Permanent Address",
+    ])
+    ws1.append([
+        "R22EA001",
+        "Aarav Kulkarni",
+        "A",
+        "R22EA001@reva.edu.in",
+        "aarav.kulkarni@gmail.com",
+        9876543210.0,
+        "15/08/2004",
+        "Walmart",
+        18.5,
+        "No 12, Kattigenahalli, Yelahanka, Bangalore 560064",
+    ])
+    ws1.append([
+        "R22EA002",
+        "Meera Nair",
+        "B",
+        "R22EA002@reva.edu.in",
+        "meera.nair@gmail.com",
+        "9845011223",
+        datetime(2004, 3, 22),
+        "Stellantis",
+        None,  # Company with NaN package
+        "45 MG Road, Mysuru, Karnataka 570001",
+    ])
+
+    # Sheet 2: AI&DS with header variant "REVA Email-id" and unplaced row
+    ws2 = wb.create_sheet(title="AI&DS")
+    ws2.append(["REVA UNIVERSITY - AI&DS"])
+    ws2.append([
+        "SRN",
+        "Name",
+        "Section",
+        "REVA Email-id",
+        "Personal Email-id",
+        "Contact No",
+        "Date of Birth [dd/mm/yyyy]",
+        "Placement Details (Name of the Company, Package offered)",
+        "Package (LPA)",
+        "Permanent Address",
+    ])
+    ws2.append([
+        "R22ED010",
+        "Vikram Shetty",
+        "C",
+        "r22ed010@reva.edu.in",
+        "vikram.shetty@gmail.com",
+        9900112233.0,
+        "2004-11-05",
+        "Capgemini",
+        "7.5 LPA",
+        "HSR Layout Sector 2, Bengaluru, Karnataka",
+    ])
+    ws2.append([
+        "R22ED011",
+        "Ananya Deshpande",
+        "A",
+        "r22ed011@reva.edu.in",
+        "ananya.d@gmail.com",
+        None,
+        "10/01/2005",
+        None,
+        "Not Disclosed",
+        "Vidyanagar, Hubballi, Karnataka 580021",
+    ])
+
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_multisheet_excel_import_and_smart_upsert(client, db_session):
+    xlsx_bytes = _build_reva_multisheet_xlsx()
+
+    preview_res = client.post(
+        "/api/admin/importer/preview",
+        files={"file": ("2026 Final Year Students Data (AIML, AI&DS).xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+    assert preview_res.status_code == 200, preview_res.text
+    pdata = preview_res.json()
+    assert pdata["sheets_processed"] == ["AIML", "AI&DS"]
+    assert pdata["valid_rows"] == 4
+    assert pdata["invalid_rows"] == 0
+
+    imp_res = client.post(
+        "/api/admin/importer/import",
+        json={"file_id": pdata["file_id"], "mapping": pdata["suggested_mapping"]},
+    )
+    assert imp_res.status_code == 200, imp_res.text
+    idata = imp_res.json()
+    assert idata["sheets_processed"] == ["AIML", "AI&DS"]
+    assert idata["inserted_count"] == 4
+    assert idata["updated_count"] == 0
+
+    aarav = db_session.query(AlumniProfile).filter_by(srn="R22EA001").first()
+    assert aarav is not None
+    assert aarav.program == "AIML"
+    assert aarav.section == "A"
+    assert aarav.batch_year == 2026
+    assert aarav.contact_no == "9876543210"
+    assert aarav.dob == date(2004, 8, 15)
+    assert aarav.company == "Walmart"
+    assert aarav.package_lpa == 18.5
+    assert aarav.city == "Bengaluru"
+
+    meera = db_session.query(AlumniProfile).filter_by(srn="R22EA002").first()
+    assert meera.company == "Stellantis"
+    assert meera.package_lpa is None
+    assert meera.city == "Mysuru"
+    assert meera.dob == date(2004, 3, 22)
+
+    vikram = db_session.query(AlumniProfile).filter_by(srn="R22ED010").first()
+    assert vikram.program == "AI&DS"
+    assert vikram.company == "Capgemini"
+    assert vikram.package_lpa == 7.5
+    assert vikram.city == "Bengaluru"
+
+    ananya = db_session.query(AlumniProfile).filter_by(srn="R22ED011").first()
+    assert ananya.company is None
+    assert ananya.package_lpa is None
+    assert ananya.city == "Hubballi"
+
+    # Simulate Aarav claiming & customizing bio + privacy settings, then re-running import upsert
+    aarav.is_claimed = True
+    aarav.bio = "Custom user bio preserved"
+    aarav.linkedin_url = "https://www.linkedin.com/in/aarav-k"
+    aarav.show_package = True
+    db_session.commit()
+
+    preview_res_2 = client.post(
+        "/api/admin/importer/preview",
+        files={"file": ("2026_update.xlsx", xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+    )
+    assert preview_res_2.status_code == 200
+    assert preview_res_2.json()["update_rows"] == 4
+
+    imp_res_2 = client.post(
+        "/api/admin/importer/import",
+        json={"file_id": preview_res_2.json()["file_id"]},
+    )
+    assert imp_res_2.status_code == 200
+    assert imp_res_2.json()["updated_count"] == 4
+
+    db_session.refresh(aarav)
+    assert aarav.is_claimed is True
+    assert aarav.bio == "Custom user bio preserved"
+    assert aarav.linkedin_url == "https://www.linkedin.com/in/aarav-k"
+    assert aarav.show_package is True
+
+
+def test_tiered_privacy_and_directory_filters(db_session):
+    old_overrides = app.dependency_overrides.copy()
+    try:
+        with _make_fresh_client(db_session) as fresh_client:
+            # 1. Public unauthenticated view: ZERO PII, conditional package_lpa/city
+            aarav = db_session.query(AlumniProfile).filter_by(srn="R22EA001").first()
+            vikram = db_session.query(AlumniProfile).filter_by(srn="R22ED010").first()
+            vikram.show_package = False
+            vikram.show_city = False
+            db_session.commit()
+
+            pub_aarav = fresh_client.get(f"/api/alumni/{aarav.id}").json()
+            for pii_field in ("contact_no", "dob", "personal_email", "reva_email", "permanent_address", "email", "phone"):
+                assert pii_field not in pub_aarav
+            assert pub_aarav["package_lpa"] == 18.5  # show_package == True
+            assert pub_aarav["city"] == "Bengaluru"  # show_city == True
+
+            pub_vikram = fresh_client.get(f"/api/alumni/{vikram.id}").json()
+            assert pub_vikram["package_lpa"] is None  # show_package == False
+            assert pub_vikram["city"] is None  # show_city == False
+
+            # 2. Authenticated peer view
+            aarav_token = create_access_token(subject=f"alumni:{aarav.id}")
+            auth_vikram = fresh_client.get(
+                f"/api/alumni/{vikram.id}",
+                headers={"Authorization": f"Bearer {aarav_token}"},
+            ).json()
+            assert auth_vikram["reva_email"] == "r22ed010@reva.edu.in"
+            assert auth_vikram["personal_email"] is None  # show_personal_email == False
+            assert "contact_no" not in auth_vikram
+
+            # 3. Private self view
+            self_aarav = fresh_client.get(
+                f"/api/alumni/{aarav.id}",
+                headers={"Authorization": f"Bearer {aarav_token}"},
+            ).json()
+            assert self_aarav["contact_no"] == "9876543210"
+            assert self_aarav["personal_email"] == "aarav.kulkarni@gmail.com"
+            assert self_aarav["dob"] == "2004-08-15"
+
+            # 4. Directory filters: company, program, section, search
+            walmart_res = fresh_client.get("/api/alumni/?company=Walmart").json()
+            assert walmart_res["total"] >= 1
+            assert all(item["company"] == "Walmart" for item in walmart_res["items"])
+
+            aids_sec_c = fresh_client.get("/api/alumni/?program=AI%26DS&section=C").json()
+            assert aids_sec_c["total"] == 1
+            assert aids_sec_c["items"][0]["srn"] == "R22ED010"
+    finally:
+        app.dependency_overrides = old_overrides
+
+
+def test_otp_claim_flow_and_placement_stats_and_referrals(db_session, capsys):
+    old_overrides = app.dependency_overrides.copy()
+    try:
+        with _make_fresh_client(db_session) as fresh_client:
+            meera = db_session.query(AlumniProfile).filter_by(srn="R22EA002").first()
+            assert meera.is_claimed is False
+
+            # Unclaimed login must be rejected
+            login_reject = fresh_client.post(
+                "/api/auth/alumni/login",
+                json={"identifier": "R22EA002", "password": "SomePassword123"},
+            )
+            assert login_reject.status_code == 403
+
+            # Wrong DOB must fail
+            bad_dob = fresh_client.post(
+                "/api/auth/claim/initiate",
+                json={"srn": "R22EA002", "dob": "1999-01-01"},
+            )
+            assert bad_dob.status_code == 401
+
+            # Correct SRN + DOB generates OTP & masks email
+            init_ok = fresh_client.post(
+                "/api/auth/claim/initiate",
+                json={"srn": "R22EA002", "dob": "2004-03-22"},
+            )
+            assert init_ok.status_code == 200
+            init_data = init_ok.json()
+            assert init_data["masked_email"] == "me******@gmail.com"
+            assert init_data["dev_hint"] is True
+
+            # Capture console dev OTP
+            captured = capsys.readouterr().out
+            import re
+            m = re.search(r"Claim OTP for SRN R22EA002.*?: (\d{6})", captured)
+            assert m is not None
+            otp = m.group(1)
+
+            # Verify OTP + set password
+            verify_ok = fresh_client.post(
+                "/api/auth/claim/verify",
+                json={"srn": "R22EA002", "otp": otp, "password": "MeeraSecurePassword!"},
+            )
+            assert verify_ok.status_code == 200
+            vdata = verify_ok.json()
+            assert "access_token" in vdata
+            meera_token = vdata["access_token"]
+
+            db_session.refresh(meera)
+            assert meera.is_claimed is True
+
+            # Update Meera's profile with mentorship topics & GitHub
+            upd = fresh_client.put(
+                f"/api/alumni/{meera.id}/profile",
+                headers={"Authorization": f"Bearer {meera_token}"},
+                json={
+                    "job_role": "Connected Vehicle Engineer",
+                    "github_url": "https://github.com/meera-nair",
+                    "open_to_mentor": True,
+                    "mentorship_topics": ["AI/ML", "Placements"],
+                    "show_personal_email": True,
+                },
+            )
+            assert upd.status_code == 200
+            assert upd.json()["open_to_mentor"] is True
+            assert upd.json()["mentorship_topics"] == ["AI/ML", "Placements"]
+
+            # Mentor topic filter
+            mentor_filter = fresh_client.get("/api/alumni/?open_to_mentor=true&topic=AI/ML").json()
+            assert any(item["srn"] == "R22EA002" for item in mentor_filter["items"])
+
+            # Placement Analytics endpoint
+            stats = fresh_client.get("/api/stats/placements").json()
+            assert stats["total_alumni"] >= 4
+            assert stats["total_placed"] >= 3
+            assert stats["highest_lpa"] >= 18.5
+            assert any(c["company"] == "Walmart" for c in stats["top_companies"])
+
+            # Referrals CRUD
+            ref_create = fresh_client.post(
+                "/api/referrals/",
+                headers={"Authorization": f"Bearer {meera_token}"},
+                json={
+                    "company": "Stellantis",
+                    "role_title": "Automotive Software Intern",
+                    "job_type": "Internship",
+                    "apply_link_or_email": "meera.nair@gmail.com",
+                    "description": "6-month internship for final year AIML/CSE students.",
+                },
+            )
+            assert ref_create.status_code == 201
+            ref_id = ref_create.json()["id"]
+
+            ref_list = fresh_client.get("/api/referrals/?company=Stellantis").json()
+            assert ref_list["total"] == 1
+            assert ref_list["items"][0]["alumni_srn"] == "R22EA002"
+
+            ref_del = fresh_client.delete(
+                f"/api/referrals/{ref_id}",
+                headers={"Authorization": f"Bearer {meera_token}"},
+            )
+            assert ref_del.status_code == 204
+    finally:
+        app.dependency_overrides = old_overrides
