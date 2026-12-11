@@ -1,5 +1,6 @@
-import bcrypt
 from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, Optional
+import bcrypt
 import jwt
 from app.core.config import settings
 
@@ -14,10 +15,20 @@ def get_password_hash(password: str) -> str:
     hashed = bcrypt.hashpw(password.encode('utf-8'), salt)
     return hashed.decode('utf-8')
 
-def create_access_token(subject: str | int) -> str:
-    expire = datetime.now(timezone.utc) + timedelta(
-        minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
-    )
-    to_encode = {"exp": expire, "sub": str(subject)}
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+def create_access_token(subject: str | int, expires_minutes: Optional[int] = None) -> str:
+    sub_str = str(subject)
+    if expires_minutes is not None:
+        ttl_minutes = expires_minutes
+    elif sub_str.startswith("alumni:"):
+        ttl_minutes = settings.ACCESS_TOKEN_EXPIRE_MINUTES
+    else:
+        ttl_minutes = settings.ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES
+
+    expire = datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes)
+    to_encode = {"exp": expire, "sub": sub_str}
+    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm="HS256")
     return encoded_jwt
+
+
+def decode_access_token(token: str) -> Dict[str, Any]:
+    return jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])

@@ -126,13 +126,23 @@ export interface Alumni {
 export function resolveAvatarUrl(rawUrl?: string | null): string | null {
   if (!rawUrl || !rawUrl.trim()) return null;
   const trimmed = rawUrl.trim();
-  if (trimmed.toLowerCase().includes("avatars.githubusercontent.com")) {
+  const lower = trimmed.toLowerCase();
+  if (lower.includes("avatars.githubusercontent.com") || lower.startsWith("data:image/svg+xml")) {
     return null;
   }
-  if (trimmed.startsWith("/uploads/")) {
-    return `${API_BASE_URL}${trimmed}`;
+  if (lower.startsWith("data:image/")) {
+    return trimmed;
   }
-  return trimmed;
+  if (lower.startsWith("https://")) {
+    return trimmed;
+  }
+  if (trimmed.startsWith("/uploads/")) {
+    const resolved = `${API_BASE_URL}${trimmed}`;
+    if (resolved.startsWith("https://") || resolved.startsWith("http://localhost")) {
+      return resolved;
+    }
+  }
+  return null;
 }
 
 export function getAlumniAvatarUrl(alumnus: {

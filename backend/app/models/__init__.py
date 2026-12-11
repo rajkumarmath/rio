@@ -64,7 +64,7 @@ class AlumniProfile(Base):
     bio = Column(Text, nullable=True)
     linkedin_url = Column(String(255), nullable=True)
     github_url = Column(String(255), nullable=True)
-    avatar_url = Column(String(500), nullable=True)
+    avatar_url = Column(Text, nullable=True)
 
     # GitHub & LinkedIn Profile Enrichment
     github_username = Column(String(100), index=True, nullable=True)
@@ -105,6 +105,7 @@ class AlumniProfile(Base):
     education_history = relationship("EducationHistory", back_populates="alumni", cascade="all, delete-orphan")
     employment_history = relationship("EmploymentHistory", back_populates="alumni", cascade="all, delete-orphan")
     referrals = relationship("ReferralPost", back_populates="alumni", cascade="all, delete-orphan")
+    avatar_record = relationship("AlumniAvatar", back_populates="alumni", uselist=False, cascade="all, delete-orphan")
 
     __table_args__ = (
         Index("ix_alumni_program_batch_year", "program", "batch_year"),
@@ -212,3 +213,22 @@ class CampusEvent(Base):
     report_url = Column(String(500), nullable=True)
     is_published = Column(Boolean, default=True, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+
+class AlumniAvatar(Base):
+    __tablename__ = "alumni_avatars"
+
+    id = Column(Integer, primary_key=True, index=True)
+    alumni_id = Column(
+        Integer,
+        ForeignKey("alumni_profiles.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+    mime_type = Column(String(50), nullable=False)
+    base64_data = Column(Text, nullable=False)
+    file_size_bytes = Column(Integer, nullable=False)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    alumni = relationship("AlumniProfile", back_populates="avatar_record")

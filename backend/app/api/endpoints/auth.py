@@ -16,6 +16,7 @@ from sqlalchemy import or_, func
 from app.database import get_db
 from app.models import AdministrativeUser, AlumniProfile
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.core.security import verify_password, create_access_token, get_password_hash
 from app.services.importer import parse_dob
 
@@ -158,6 +159,8 @@ def _send_otp_email(to_email: str, srn: str, otp: str, purpose: str = "claim") -
 
 
 @router.post("/token")
+@router.post("/admin/login", include_in_schema=False)
+@limiter.limit("5/minute")
 async def login_for_access_token(
     request: Request,
     db: Session = Depends(get_db)
@@ -201,7 +204,10 @@ async def login_for_access_token(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    access_token = create_access_token(subject=admin.id)
+    access_token = create_access_token(
+        subject=admin.id,
+        expires_minutes=settings.ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES,
+    )
     return {
         "access_token": access_token,
         "token_type": "bearer"
@@ -209,7 +215,9 @@ async def login_for_access_token(
 
 
 @router.post("/claim/initiate")
+@limiter.limit("3/15minutes")
 def initiate_alumni_claim(
+    request: Request,
     payload: ClaimInitiateRequest,
     db: Session = Depends(get_db)
 ):
@@ -276,7 +284,9 @@ def initiate_alumni_claim(
 
 @router.post("/claim/verify")
 @router.post("/claim/complete", include_in_schema=False)
+@limiter.limit("5/minute")
 def verify_alumni_claim(
+    request: Request,
     payload: ClaimVerifyRequest,
     db: Session = Depends(get_db)
 ):
@@ -335,7 +345,9 @@ def verify_alumni_claim(
 
 
 @router.post("/forgot-password/initiate")
+@limiter.limit("3/15minutes")
 def initiate_forgot_password(
+    request: Request,
     payload: ForgotPasswordInitiateRequest,
     db: Session = Depends(get_db)
 ):
@@ -409,7 +421,9 @@ def initiate_forgot_password(
 
 
 @router.post("/forgot-password/reset")
+@limiter.limit("5/minute")
 def reset_forgotten_password(
+    request: Request,
     payload: ForgotPasswordResetRequest,
     db: Session = Depends(get_db)
 ):
@@ -471,6 +485,8 @@ def reset_forgotten_password(
 
 
 @router.post("/alumni/login")
+@router.post("/signin", include_in_schema=False)
+@limiter.limit("5/minute")
 async def login_alumni(
     request: Request,
     db: Session = Depends(get_db)
@@ -557,7 +573,7 @@ def linkedin_oauth_connect(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
 
     try:
-        decoded = jwt.decode(raw_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        decoded = jwt.decode(raw_token, settings.SECRET_KEY, algorithms=["HS256"])
         sub = str(decoded.get("sub", ""))
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session token.")
@@ -610,7 +626,7 @@ async def linkedin_oauth_callback(
         return RedirectResponse(url=f"{frontend_base}/signin?linkedin_error=unconfigured")
 
     try:
-        state_payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        state_payload = jwt.decode(state, settings.SECRET_KEY, algorithms=["HS256"])
         alumni_id = int(state_payload["alumni_id"])
     except Exception:
         return RedirectResponse(url=f"{frontend_base}/signin?linkedin_error=invalid_state")

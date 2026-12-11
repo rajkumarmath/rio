@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional
 from datetime import date, datetime
 from app.schemas.alumni import DepartmentPublic, GraduationBatchPublic, EmploymentHistoryPublic, EducationHistoryPublic
@@ -6,29 +6,29 @@ from app.schemas.alumni import DepartmentPublic, GraduationBatchPublic, Employme
 
 # For creating or updating Alumni via Admin Panel
 class AlumniCreateUpdate(BaseModel):
-    srn: Optional[str] = None
-    name: Optional[str] = None
-    first_name: str
-    last_name: str
-    section: Optional[str] = None
-    program: Optional[str] = None
+    srn: Optional[str] = Field(default=None, max_length=30)
+    name: Optional[str] = Field(default=None, max_length=120)
+    first_name: str = Field(..., min_length=1, max_length=50)
+    last_name: str = Field(default="", max_length=50)
+    section: Optional[str] = Field(default=None, max_length=20)
+    program: Optional[str] = Field(default=None, max_length=50)
     batch_year: Optional[int] = None
     email: EmailStr
-    reva_email: Optional[str] = None
-    personal_email: Optional[str] = None
-    phone: Optional[str] = None
-    contact_no: Optional[str] = None
+    reva_email: Optional[str] = Field(default=None, max_length=120)
+    personal_email: Optional[str] = Field(default=None, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    contact_no: Optional[str] = Field(default=None, max_length=30)
     dob: Optional[date] = None
-    permanent_address: Optional[str] = None
-    city: Optional[str] = None
-    location: Optional[str] = None
-    company: Optional[str] = None
-    job_role: Optional[str] = None
+    permanent_address: Optional[str] = Field(default=None, max_length=500)
+    city: Optional[str] = Field(default=None, max_length=100)
+    location: Optional[str] = Field(default=None, max_length=100)
+    company: Optional[str] = Field(default=None, max_length=150)
+    job_role: Optional[str] = Field(default=None, max_length=150)
     package_lpa: Optional[float] = None
-    bio: Optional[str] = None
-    linkedin_url: Optional[str] = None
-    github_url: Optional[str] = None
-    avatar_url: Optional[str] = None
+    bio: Optional[str] = Field(default=None, max_length=1000)
+    linkedin_url: Optional[str] = Field(default=None, max_length=255)
+    github_url: Optional[str] = Field(default=None, max_length=255)
+    avatar_url: Optional[str] = Field(default=None, max_length=150000)
     github_username: Optional[str] = None
     github_avatar_url: Optional[str] = None
     github_bio: Optional[str] = None

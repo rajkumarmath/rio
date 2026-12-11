@@ -1,13 +1,15 @@
+import base64
+import io
 import math
 import os
-import uuid
 from fastapi import APIRouter, Depends, Query, HTTPException, status, UploadFile, File
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, func
 from typing import Optional, Dict, Any
 
 from app.database import get_db
-from app.models import AlumniProfile, Department, GraduationBatch, EmploymentHistory, AdministrativeUser
+from app.models import AlumniProfile, AlumniAvatar, Department, GraduationBatch, EmploymentHistory, AdministrativeUser
 from app.schemas.alumni import (
     AlumniPaginatedResponse,
     AlumniPublicOut,
@@ -252,14 +254,16 @@ def _apply_profile_updates(profile: AlumniProfile, data: AlumniProfileUpdate, db
 
     if data.bio is not None:
         profile.bio = data.bio
-    if data.personal_email is not None:
-        profile.personal_email = data.personal_email.strip().lower() or None
-    if data.linkedin_url is not None:
-        profile.linkedin_url = data.linkedin_url
-    if data.github_url is not None:
-        profile.github_url = data.github_url
+    if "personal_email" in data.model_fields_set:
+        profile.personal_email = data.personal_email.strip().lower() if data.personal_email else None
+    if "linkedin_url" in data.model_fields_set:
+        profile.linkedin_url = data.linkedin_url.strip() if data.linkedin_url else None
+    if "github_url" in data.model_fields_set:
+        profile.github_url = data.github_url.strip() if data.github_url else None
     if data.avatar_url is not None:
         profile.avatar_url = data.avatar_url
+    if "package_lpa" in data.model_fields_set and data.package_lpa is not None:
+        profile.package_lpa = data.package_lpa
 
     if data.open_to_mentor is not None:
         profile.open_to_mentor = data.open_to_mentor
@@ -352,13 +356,6 @@ async def upload_alumni_avatar(
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
 
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in ALLOWED_AVATAR_EXTENSIONS:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Unsupported image format. Upload .jpg, .jpeg, .png, or .webp.",
-        )
-
     contents = await file.read()
     if not contents:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
@@ -368,14 +365,60 @@ async def upload_alumni_avatar(
             detail="Profile photo exceeds 3 MB maximum limit.",
         )
 
-    os.makedirs(os.path.join("uploads", "avatars"), exist_ok=True)
-    new_filename = f"alumni_{alumni_id}_{uuid.uuid4().hex[:10]}{ext}"
-    save_path = os.path.join("uploads", "avatars", new_filename)
-    with open(save_path, "wb") as f:
-        f.write(contents)
+    # Reject disguised non-image binaries, SVGs, HTML/XSS payloads even if renamed .jpg/.png
+    try:
+        with Image.open(io.BytesIO(contents)) as probe_img:
+            probe_img.verify()
+    except (UnidentifiedImageError, Exception):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or corrupted image file. Upload a valid JPG, PNG, or WebP photo.",
+        )
+
+    try:
+        with Image.open(io.BytesIO(contents)) as img:
+            img = ImageOps.exif_transpose(img)
+            if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+                rgba = img.convert("RGBA")
+                background = Image.new("RGB", rgba.size, (255, 255, 255))
+                background.paste(rgba, mask=rgba.split()[3])
+                rgb_img = background
+            elif img.mode != "RGB":
+                rgb_img = img.convert("RGB")
+            else:
+                rgb_img = img.copy()
+
+            rgb_img.thumbnail((256, 256), Image.Resampling.LANCZOS)
+            out_buf = io.BytesIO()
+            rgb_img.save(out_buf, format="WEBP", quality=82, method=6)
+            webp_bytes = out_buf.getvalue()
+    except (UnidentifiedImageError, Exception):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Could not process uploaded image file.",
+        )
+
+    b64_encoded = base64.b64encode(webp_bytes).decode("ascii")
+    data_uri = f"data:image/webp;base64,{b64_encoded}"
+
+    existing_avatar = db.query(AlumniAvatar).filter(AlumniAvatar.alumni_id == alumni_id).first()
+    if existing_avatar:
+        existing_avatar.mime_type = "image/webp"
+        existing_avatar.base64_data = data_uri
+        existing_avatar.file_size_bytes = len(webp_bytes)
+    else:
+        db.add(
+            AlumniAvatar(
+                alumni_id=alumni_id,
+                mime_type="image/webp",
+                base64_data=data_uri,
+                file_size_bytes=len(webp_bytes),
+            )
+        )
 
     _delete_local_avatar_if_exists(profile.avatar_url)
-    profile.avatar_url = f"/uploads/avatars/{new_filename}"
+    profile.avatar_url = data_uri
+    profile.github_avatar_url = None
     db.commit()
     db.refresh(profile)
     return AlumniPrivateSelfOut.model_validate(profile)
@@ -391,6 +434,7 @@ def delete_alumni_avatar(
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
 
+    db.query(AlumniAvatar).filter(AlumniAvatar.alumni_id == alumni_id).delete(synchronize_session=False)
     _delete_local_avatar_if_exists(profile.avatar_url)
     profile.avatar_url = None
     profile.github_avatar_url = None

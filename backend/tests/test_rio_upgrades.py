@@ -422,6 +422,7 @@ def test_cms_portal_seed_and_admin_crud(db_session):
 
 def test_github_linkedin_enrichment_and_public_privacy(db_session):
     """Verify enrichment helpers preserve privacy on AlumniPublicOut and extract skills/languages."""
+    from starlette.requests import Request
     from app.models import AlumniProfile
     from app.schemas.alumni import AlumniPublicOut
     from app.services.profile_enrichment import (
@@ -589,6 +590,7 @@ def test_brevo_otp_email_delivery_and_fallback(monkeypatch, capsys):
 
 def test_outlook_otp_selection_contact_gmail_and_avatar_visibility(db_session):
     """Verify @gmail.com priority over @reva.edu.in/Outlook, contact_gmail gating, and null avatar visibility."""
+    from starlette.requests import Request
     from app.models import AlumniProfile
     from app.schemas.alumni import AlumniPublicOut, AlumniAuthenticatedOut
     from app.api.endpoints.auth import _select_otp_email
@@ -643,6 +645,7 @@ def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     """Verify claimed state persistence, contact_email rules, and LinkedIn search index parser."""
     from datetime import date
     from fastapi import HTTPException
+    from starlette.requests import Request
     from app.models import AlumniProfile
     from app.core.security import get_password_hash
     from app.schemas.alumni import AlumniPublicOut
@@ -681,8 +684,10 @@ def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     assert pub_unclaimed["is_claimed"] is False
     assert pub_unclaimed["contact_email"] is None
 
+    mock_req = Request({"type": "http", "method": "POST", "path": "/api/auth/claim/verify", "headers": [], "client": ("127.0.0.1", 12345)})
+
     # Verify claim persists permanently & defaults show_personal_email=True
-    res = verify_alumni_claim(ClaimVerifyRequest(srn="R23EH072", otp="445566", password="StrongPassword1!"), db=db_session)
+    res = verify_alumni_claim(request=mock_req, payload=ClaimVerifyRequest(srn="R23EH072", otp="445566", password="StrongPassword1!"), db=db_session)
     assert res["is_claimed"] is True
     db_session.refresh(rec)
     assert rec.is_claimed is True
@@ -699,7 +704,7 @@ def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     # Re-claiming claimed SRN raises 400
     reclaim_blocked = False
     try:
-        initiate_alumni_claim(ClaimInitiateRequest(srn="R23EH072", dob="2004-04-15"), db=db_session)
+        initiate_alumni_claim(request=mock_req, payload=ClaimInitiateRequest(srn="R23EH072", dob="2004-04-15"), db=db_session)
     except HTTPException as exc:
         reclaim_blocked = (exc.status_code == 400 and "already claimed" in exc.detail)
     assert reclaim_blocked
@@ -710,3 +715,200 @@ def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     assert parsed_title["job_role"] == "Software Engineer"
     assert parsed_title["company"] == "METTLER TOLEDO"
     assert _extract_city_from_snippet("Bengaluru, Karnataka, India • Software Engineer") == "Bengaluru"
+
+
+def test_profile_update_empty_nullable_coercion(db_session):
+    """Verify AlumniProfileUpdate coerces empty strings for package_lpa/personal_email and saves cleanly."""
+    from starlette.requests import Request
+    from app.models import AlumniProfile
+    from app.schemas.alumni import AlumniProfileUpdate
+    from app.api.endpoints.alumni import update_alumni_profile
+
+    rec = db_session.query(AlumniProfile).filter(AlumniProfile.srn == "R23EH072").first()
+    assert rec is not None
+
+    payload = AlumniProfileUpdate(
+        company="Walmart Global Tech",
+        job_role="Data Engineer",
+        package_lpa="",
+        city="Bengaluru",
+        bio="Building ML pipelines.",
+        personal_email="",
+        linkedin_url="https://www.linkedin.com/in/meghana-u",
+        github_url="https://github.com/meghanau",
+        mentorship_topics=["AI/ML", "Placements"],
+        open_to_mentor=True,
+        show_city=True,
+        show_personal_email=False,
+        show_package=False,
+    )
+    assert payload.package_lpa is None
+    assert payload.personal_email is None
+
+    updated = update_alumni_profile(
+        alumni_id=rec.id,
+        data=payload,
+        db=db_session,
+        auth_user={"role": "alumni", "alumni_id": rec.id},
+    )
+    assert updated.company == "Walmart Global Tech"
+    assert updated.job_role == "Data Engineer"
+    assert updated.personal_email is None
+    assert updated.open_to_mentor is True
+    assert updated.mentorship_topics == ["AI/ML", "Placements"]
+
+
+def test_alumni_avatar_webp_compression_and_xss_rejection(db_session):
+    """Verify Pillow validates binary streams, compresses to <=256px WebP in alumni_avatars, and rejects SVG/XSS."""
+    import io
+    from PIL import Image
+    from fastapi import HTTPException
+    from app.models import AlumniProfile, AlumniAvatar
+    from app.api.endpoints.alumni import upload_alumni_avatar, delete_alumni_avatar
+
+    class FakeUploadFile:
+        def __init__(self, filename: str, payload: bytes):
+            self.filename = filename
+            self._payload = payload
+
+        async def read(self) -> bytes:
+            return self._payload
+
+    rec = db_session.query(AlumniProfile).filter(AlumniProfile.srn == "R23EH072").first()
+    assert rec is not None
+
+    # Generate valid 512x512 RGBA PNG
+    img_buf = io.BytesIO()
+    Image.new("RGBA", (512, 512), (232, 93, 4, 200)).save(img_buf, format="PNG")
+
+    upload = FakeUploadFile("avatar.png", img_buf.getvalue())
+    coro = upload_alumni_avatar(
+        alumni_id=rec.id,
+        file=upload,
+        db=db_session,
+        auth_user={"role": "alumni", "user": rec},
+    )
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as stop:
+        out = stop.value
+
+    assert out.avatar_url is not None
+    assert out.avatar_url.startswith("data:image/webp;base64,")
+    avatar_row = db_session.query(AlumniAvatar).filter(AlumniAvatar.alumni_id == rec.id).first()
+    assert avatar_row is not None
+    assert avatar_row.mime_type == "image/webp"
+    assert avatar_row.file_size_bytes > 0
+
+    # Verify disguised SVG/HTML payload renamed .jpg raises 400
+    bad_upload = FakeUploadFile("evil.jpg", b"<svg onload=alert(1)><script>alert(1)</script></svg>")
+    coro_bad = upload_alumni_avatar(
+        alumni_id=rec.id,
+        file=bad_upload,
+        db=db_session,
+        auth_user={"role": "alumni", "user": rec},
+    )
+    rejected = False
+    try:
+        while True:
+            coro_bad.send(None)
+    except HTTPException as exc:
+        rejected = exc.status_code == 400
+    assert rejected
+
+    # Verify >3 MB payload raises 413
+    oversized_upload = FakeUploadFile("huge.jpg", b"x" * (3 * 1024 * 1024 + 10))
+    coro_huge = upload_alumni_avatar(
+        alumni_id=rec.id,
+        file=oversized_upload,
+        db=db_session,
+        auth_user={"role": "alumni", "user": rec},
+    )
+    too_large = False
+    try:
+        while True:
+            coro_huge.send(None)
+    except HTTPException as exc:
+        too_large = exc.status_code == 413
+    assert too_large
+
+    # Delete removes row and clears profile.avatar_url
+    del_out = delete_alumni_avatar(alumni_id=rec.id, db=db_session, auth_user={"role": "alumni", "user": rec})
+    assert del_out.avatar_url is None
+    assert db_session.query(AlumniAvatar).filter(AlumniAvatar.alumni_id == rec.id).first() is None
+
+
+def test_ssrf_allowlist_and_schema_hardening():
+    """Verify SSRF allowlisting blocks IP/localhost/evil domains and schema enforces lengths/safe schemes."""
+    from fastapi import HTTPException
+    from pydantic import ValidationError
+    from app.services.profile_enrichment import extract_github_username, normalize_linkedin_url, validate_safe_external_url
+    from app.schemas.alumni import AlumniProfileUpdate
+
+    for blocked in [
+        "http://linkedin.com/in/test",
+        "https://127.0.0.1/in/test",
+        "https://169.254.169.254/latest/meta-data",
+        "https://localhost/in/test",
+        "https://evil.example.com/in/test",
+    ]:
+        hit = False
+        try:
+            validate_safe_external_url(blocked)
+        except HTTPException as exc:
+            hit = exc.status_code == 400
+        assert hit, f"Failed to block SSRF URL: {blocked}"
+
+    assert extract_github_username("https://github.com/octocat") == "octocat"
+    assert normalize_linkedin_url("https://www.linkedin.com/in/octocat") == "https://www.linkedin.com/in/octocat"
+
+    # Reject SVG / javascript avatar_url and overly long bio
+    for bad_avatar in ["javascript:alert(1)", "data:image/svg+xml;base64,PHN2Zz4="]:
+        failed = False
+        try:
+            AlumniProfileUpdate(avatar_url=bad_avatar)
+        except ValidationError:
+            failed = True
+        assert failed
+
+    bio_failed = False
+    try:
+        AlumniProfileUpdate(bio="x" * 1001)
+    except ValidationError:
+        bio_failed = True
+    assert bio_failed
+
+
+def test_jwt_lifetimes_and_security_configuration():
+    """Verify HS256 JWT lifetimes, prod OpenAPI hiding, CORS allowlist, and rate limiter setup."""
+    import main
+    import jwt
+    from app.core.security import create_access_token, decode_access_token
+    from app.core.config import settings
+
+    alumni_tok = create_access_token("alumni:12")
+    admin_tok = create_access_token("1")
+    alumni_claims = decode_access_token(alumni_tok)
+    admin_claims = decode_access_token(admin_tok)
+    assert alumni_claims["sub"] == "alumni:12"
+    assert admin_claims["sub"] == "1"
+    # Alumni TTL ~24h (86400s), Admin TTL ~2h (7200s)
+    assert admin_claims["exp"] < alumni_claims["exp"]
+
+    # Verify unsigned 'none' algorithm token is rejected
+    none_tok = jwt.encode({"sub": "1"}, "", algorithm="none")
+    rejected = False
+    try:
+        decode_access_token(none_tok)
+    except jwt.InvalidTokenError:
+        rejected = True
+    assert rejected
+
+    if settings.ENVIRONMENT.strip().lower() == "production":
+        assert main.app.docs_url is None
+        assert main.app.redoc_url is None
+        assert main.app.openapi_url is None
+    assert hasattr(main.app.state, "limiter")
+    assert "*" not in main.trusted_origins
+    assert "https://rioweb-one.vercel.app" in main.trusted_origins

@@ -356,9 +356,32 @@ export async function logoutAlumni(redirectTo: string = "/signin") {
 export async function logoutAlumniAsVisitorAction() {
   const cookieStore = await cookies();
   cookieStore.delete("alumni_session");
+  cookieStore.delete("admin_token");
+  cookieStore.delete("access_token");
+  cookieStore.delete("alumni_token");
+  revalidatePath("/", "layout");
   revalidatePath("/alumni");
   revalidatePath("/");
-  redirect("/alumni");
+  redirect("/");
+}
+
+export async function clearAuthCookiesAction(): Promise<{ ok: boolean }> {
+  const cookieStore = await cookies();
+  cookieStore.delete("alumni_session");
+  cookieStore.delete("admin_token");
+  cookieStore.delete("access_token");
+  cookieStore.delete("alumni_token");
+  revalidatePath("/", "layout");
+  revalidatePath("/alumni");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function revalidateAlumniPathsAction(alumniId: number): Promise<void> {
+  revalidatePath("/", "layout");
+  revalidatePath("/");
+  revalidatePath("/alumni");
+  revalidatePath(`/alumni/${alumniId}`);
 }
 
 export async function getAlumniSession(): Promise<AlumniSessionData | null> {

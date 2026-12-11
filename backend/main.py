@@ -1,9 +1,12 @@
 import os
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.database import SessionLocal
 from app.services.cms_seed import ensure_cms_seeded
 from app.api.endpoints import (
@@ -33,26 +36,48 @@ async def lifespan(app: FastAPI):
     yield
 
 
+is_production = settings.ENVIRONMENT.strip().lower() == "production"
+
 app = FastAPI(
     title="AlumniSphere API",
     description="Backend API for REVA AlumniSphere (RIO)",
     version="2.0.0",
     lifespan=lifespan,
+    docs_url=None if is_production else "/docs",
+    redoc_url=None if is_production else "/redoc",
+    openapi_url=None if is_production else "/openapi.json",
 )
 
-raw_origins = settings.FRONTEND_URL.split(",")
-allowed_origins = [orig.strip().rstrip("/") for orig in raw_origins if orig.strip()]
-if "http://localhost:3000" not in allowed_origins:
-    allowed_origins.append("http://localhost:3000")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+trusted_origins = [
+    "https://rioweb-one.vercel.app",
+    "http://localhost:3000",
+]
+for raw_group in (settings.FRONTEND_URL, settings.BACKEND_CORS_ORIGINS):
+    for orig in raw_group.split(","):
+        cleaned = orig.strip().rstrip("/")
+        if cleaned and cleaned != "*" and cleaned not in trusted_origins:
+            trusted_origins.append(cleaned)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=allowed_origins,
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origins=trusted_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
 
 os.makedirs(os.path.join("uploads", "avatars"), exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")

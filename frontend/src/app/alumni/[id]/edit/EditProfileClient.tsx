@@ -16,7 +16,22 @@ import {
   fetchAlumniLinkedInAction,
   uploadAlumniAvatarAction,
   deleteAlumniAvatarAction,
+  revalidateAlumniPathsAction,
 } from "@/app/actions";
+
+function extractApiError(payload: unknown, fallback: string): string {
+  if (!payload || typeof payload !== "object") return fallback;
+  const detail = (payload as { detail?: unknown }).detail;
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (Array.isArray(detail) && detail.length > 0) {
+    const first = detail[0] as { msg?: string; loc?: unknown[] };
+    if (first?.msg) {
+      const loc = Array.isArray(first.loc) ? first.loc.join(".") : "";
+      return loc ? `${loc}: ${first.msg}` : first.msg;
+    }
+  }
+  return fallback;
+}
 
 const PRESET_TOPICS = [
   "AI/ML",
@@ -49,6 +64,22 @@ export default function EditProfileClient({
   const [syncingGithub, setSyncingGithub] = useState(false);
   const [syncingLinkedin, setSyncingLinkedin] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const savingRef = useRef(false);
+
+  const getClientAuthToken = (): string | undefined => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored =
+          window.localStorage.getItem("alumni_token") ||
+          window.localStorage.getItem("access_token") ||
+          window.localStorage.getItem("token");
+        if (stored && stored.trim()) return stored.trim();
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+    return authToken;
+  };
   const [linkedinAuthwallMsg, setLinkedinAuthwallMsg] = useState<string | null>(null);
   const [linkedinOauthEnabled, setLinkedinOauthEnabled] = useState(false);
   const [profile, setProfile] = useState<Alumni | null>(null);
@@ -165,6 +196,32 @@ export default function EditProfileClient({
 
     const fd = new FormData();
     fd.append("file", file);
+    const token = getClientAuthToken();
+
+    if (token) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}/avatar`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: fd,
+        });
+        const data = await res.json().catch(() => ({}));
+        setUploadingPhoto(false);
+        if (!res.ok) {
+          setError(extractApiError(data, "Failed to upload profile photo."));
+          return;
+        }
+        hydrateFromProfile(data as Alumni);
+        setSuccessMessage("Profile photo uploaded successfully.");
+        router.refresh();
+        return;
+      } catch {
+        setUploadingPhoto(false);
+        setError("Network error uploading profile photo.");
+        return;
+      }
+    }
+
     const res = await uploadAlumniAvatarAction(parseInt(id, 10), fd);
     setUploadingPhoto(false);
 
@@ -183,6 +240,31 @@ export default function EditProfileClient({
     setUploadingPhoto(true);
     setError(null);
     setSuccessMessage(null);
+    const token = getClientAuthToken();
+
+    if (token) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}/avatar`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = await res.json().catch(() => ({}));
+        setUploadingPhoto(false);
+        if (!res.ok) {
+          setError(extractApiError(data, "Failed to remove profile photo."));
+          return;
+        }
+        hydrateFromProfile(data as Alumni);
+        setSuccessMessage("Profile photo removed.");
+        router.refresh();
+        return;
+      } catch {
+        setUploadingPhoto(false);
+        setError("Network error removing profile photo.");
+        return;
+      }
+    }
+
     const res = await deleteAlumniAvatarAction(parseInt(id, 10));
     setUploadingPhoto(false);
 
@@ -205,6 +287,41 @@ export default function EditProfileClient({
     setSyncingGithub(true);
     setSyncError(null);
     setSyncNotice(null);
+    const token = getClientAuthToken();
+
+    if (token) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}/sync-github`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            github_url_or_username: githubUrl.trim(),
+            overwrite_existing: overwriteFromSync,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setSyncingGithub(false);
+        if (!res.ok) {
+          setSyncError(extractApiError(data, "Failed to fetch GitHub profile."));
+          return;
+        }
+        const updated = data as Alumni;
+        hydrateFromProfile(updated);
+        const langs = (updated.github_top_languages || []).join(", ") || "N/A";
+        setSyncNotice(
+          `Synced GitHub @${updated.github_username} (${updated.github_repos_count ?? 0} repos, languages: ${langs}).`
+        );
+        router.refresh();
+        return;
+      } catch {
+        setSyncingGithub(false);
+        setSyncError("Network error while contacting GitHub sync service.");
+        return;
+      }
+    }
 
     const res = await syncAlumniGitHubAction(parseInt(id, 10), {
       github_url_or_username: githubUrl.trim(),
@@ -236,6 +353,57 @@ export default function EditProfileClient({
     setSyncError(null);
     setSyncNotice(null);
     setLinkedinAuthwallMsg(null);
+    const token = getClientAuthToken();
+
+    if (token) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}/fetch-linkedin`, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            linkedin_url: linkedinUrl.trim(),
+            fallback_text: linkedinSummaryInput.trim() || null,
+            overwrite_existing: overwriteFromSync,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        setSyncingLinkedin(false);
+        if (!res.ok) {
+          setSyncError(extractApiError(data, "Failed to fetch LinkedIn profile data."));
+          return;
+        }
+        if (data.status === "authwall_blocked") {
+          setLinkedinAuthwallMsg(
+            data.message ||
+              "LinkedIn blocked automated fetch. Paste your LinkedIn headline/About/Contact text below to auto-extract role, company, skills, and Gmail."
+          );
+          return;
+        }
+        if (data.profile) {
+          const updated = data.profile as Alumni;
+          hydrateFromProfile(updated);
+          if (data.job_role) setJobRole(data.job_role);
+          if (data.company) setCompany(data.company);
+          if (data.city) setCity(data.city);
+          if (data.bio) setBio(data.bio);
+          if (data.personal_email) setPersonalEmail(data.personal_email);
+          const skillCount = (updated.linkedin_skills || []).length;
+          const gmailNote = data.extracted_gmail ? `, Gmail extracted: ${data.extracted_gmail}` : "";
+          setSyncNotice(
+            `LinkedIn details synced${skillCount > 0 ? ` (${skillCount} skills extracted)` : ""}${gmailNote}.`
+          );
+          router.refresh();
+        }
+        return;
+      } catch {
+        setSyncingLinkedin(false);
+        setSyncError("Network error while fetching LinkedIn details.");
+        return;
+      }
+    }
 
     const res = await fetchAlumniLinkedInAction(parseInt(id, 10), {
       linkedin_url: linkedinUrl.trim(),
@@ -272,46 +440,68 @@ export default function EditProfileClient({
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSave = async (e?: React.SyntheticEvent) => {
+    e?.preventDefault();
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     setSuccessMessage(null);
 
-    try {
-      const res = await updateAlumniProfileAction(parseInt(id, 10), {
-        first_name: firstName,
-        last_name: lastName,
-        company,
-        job_role: jobRole,
-        title: jobRole,
-        city,
-        location: city,
-        personal_email: personalEmail.trim() || null,
-        linkedin_url: linkedinUrl,
-        github_url: githubUrl,
-        avatar_url: avatarUrl,
-        bio,
-        open_to_mentor: openToMentor,
-        is_mentor: openToMentor,
-        mentorship_topics: mentorshipTopics,
-        show_package: showPackage,
-        show_personal_email: showPersonalEmail,
-        show_city: showCity,
-      });
+    const payload = {
+      first_name: firstName,
+      last_name: lastName,
+      company,
+      job_role: jobRole,
+      title: jobRole,
+      package_lpa: profile?.package_lpa ?? null,
+      city,
+      location: city,
+      personal_email: personalEmail.trim() || null,
+      linkedin_url: linkedinUrl,
+      github_url: githubUrl,
+      avatar_url: avatarUrl,
+      bio,
+      open_to_mentor: openToMentor,
+      is_mentor: openToMentor,
+      mentorship_topics: mentorshipTopics,
+      show_package: showPackage,
+      show_personal_email: showPersonalEmail,
+      show_city: showCity,
+    };
 
-      if (res?.error) {
-        setError(res.error);
-        return;
+    try {
+      const token = getClientAuthToken();
+      if (token) {
+        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}`, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        });
+        const resData = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          setError(extractApiError(resData, "Failed to update profile."));
+          return;
+        }
+        await revalidateAlumniPathsAction(parseInt(id, 10)).catch(() => undefined);
+      } else {
+        const res = await updateAlumniProfileAction(parseInt(id, 10), payload);
+        if (res?.error) {
+          setError(res.error);
+          return;
+        }
       }
 
-      setSuccessMessage("Profile and privacy preferences updated successfully.");
-      setTimeout(() => {
-        router.refresh();
-      }, 400);
+      setSuccessMessage("Profile & privacy settings saved!");
+      router.push("/");
+      router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to update profile");
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -575,7 +765,7 @@ export default function EditProfileClient({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-lg">
+        <form onSubmit={handleSave} className="flex flex-col gap-lg">
           {/* Profile Picture Manager (Gallery Add / Replace / Remove) */}
           <div
             id="photo-upload"
@@ -927,18 +1117,57 @@ export default function EditProfileClient({
             </div>
           </div>
 
+          {error && (
+            <div
+              role="alert"
+              className="text-sm"
+              style={{
+                padding: "0.9rem 1rem",
+                borderRadius: "6px",
+                background: "#fee2e2",
+                color: "#991b1b",
+                border: "1px solid #dc2626",
+                fontWeight: 600,
+              }}
+            >
+              {error}
+            </div>
+          )}
+
+          {successMessage && (
+            <div
+              role="status"
+              className="text-sm"
+              style={{
+                padding: "0.9rem 1rem",
+                borderRadius: "6px",
+                background: "#fff7ed",
+                color: "#c2410c",
+                border: "1px solid #fed7aa",
+                fontWeight: 600,
+              }}
+            >
+              {successMessage}
+            </div>
+          )}
+
           <div className="flex items-center justify-between mt-sm" style={{ flexWrap: "wrap", gap: "1rem" }}>
-            <Link href={`/alumni/${id}`} className="btn btn-outline">
+            <button
+              type="button"
+              onClick={() => router.push("/")}
+              className="btn btn-outline"
+            >
               Cancel &amp; Return
-            </Link>
+            </button>
 
             <button
               type="submit"
               disabled={saving}
+              onClick={handleSave}
               className="btn btn-accent"
               style={{ padding: "0.85rem 2.25rem", fontSize: "0.98rem" }}
             >
-              {saving ? "Saving Changes..." : "Save Profile & Privacy"}
+              {saving ? "Saving..." : "Save Profile & Privacy"}
             </button>
           </div>
         </form>

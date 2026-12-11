@@ -1,9 +1,10 @@
 import html
+import ipaddress
 import json
 import re
 from collections import Counter
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 from urllib.parse import urlparse
 
 import httpx
@@ -13,8 +14,56 @@ from app.core.config import settings
 from app.models import AlumniProfile
 
 GITHUB_USERNAME_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$")
-LINKEDIN_SLUG_RE = re.compile(r"linkedin\.com/in/([a-zA-Z0-9_.-]+)", re.IGNORECASE)
+LINKEDIN_SLUG_RE = re.compile(r"^/in/([a-zA-Z0-9_.-]+)(?:/.*)?$", re.IGNORECASE)
 GMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@gmail\.com", re.IGNORECASE)
+
+ALLOWED_ENRICHMENT_HOSTS: Set[str] = {
+    "github.com",
+    "www.github.com",
+    "linkedin.com",
+    "www.linkedin.com",
+    "html.duckduckgo.com",
+    "www.bing.com",
+}
+ALLOWED_OUTBOUND_HOSTS: Set[str] = ALLOWED_ENRICHMENT_HOSTS | {"api.github.com"}
+
+
+def validate_safe_external_url(raw_url: str, allowed_hosts: Optional[Set[str]] = None) -> str:
+    """Strict SSRF guard: HTTPS only, allowlisted public hosts only, never IP literals/localhost/private subnets."""
+    cleaned = (raw_url or "").strip()
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="External URL is required.")
+
+    parsed = urlparse(cleaned)
+    if parsed.scheme.lower() != "https":
+        raise HTTPException(status_code=400, detail="Only HTTPS URLs are permitted.")
+    if parsed.username or parsed.password:
+        raise HTTPException(status_code=400, detail="Credentials in URLs are not allowed.")
+
+    hostname = (parsed.hostname or "").lower().rstrip(".")
+    if not hostname:
+        raise HTTPException(status_code=400, detail="Invalid URL hostname.")
+
+    if hostname == "localhost" or hostname.endswith((".local", ".internal", ".localhost")):
+        raise HTTPException(status_code=400, detail="Localhost and internal hostnames are blocked.")
+
+    try:
+        ipaddress.ip_address(hostname)
+        raise HTTPException(status_code=400, detail="Direct IP addresses are not allowed.")
+    except ValueError:
+        pass
+
+    effective_hosts = allowed_hosts if allowed_hosts is not None else ALLOWED_ENRICHMENT_HOSTS
+    if hostname not in effective_hosts:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Host '{hostname}' is not in the permitted allowlist.",
+        )
+    return cleaned
+
+
+async def _ssrf_request_hook(request: httpx.Request) -> None:
+    validate_safe_external_url(str(request.url), allowed_hosts=ALLOWED_OUTBOUND_HOSTS)
 
 CURATED_SKILLS = [
     "Python",
@@ -74,10 +123,10 @@ def extract_github_username(github_input: str) -> str:
         raise HTTPException(status_code=400, detail="GitHub username or profile URL is required.")
 
     raw = raw.lstrip("@")
-    if "github.com" in raw.lower():
-        if not raw.lower().startswith(("http://", "https://")):
-            raw = f"https://{raw}"
-        parsed = urlparse(raw)
+    if "://" in raw or "." in raw or ":" in raw or "/" in raw:
+        candidate = raw if "://" in raw else f"https://{raw}"
+        validate_safe_external_url(candidate, allowed_hosts={"github.com", "www.github.com"})
+        parsed = urlparse(candidate)
         path_parts = [part for part in parsed.path.split("/") if part]
         if not path_parts:
             raise HTTPException(status_code=400, detail="Could not extract username from GitHub URL.")
@@ -103,11 +152,11 @@ async def fetch_github_profile(github_input: str) -> Dict[str, Any]:
     if settings.GITHUB_TOKEN:
         headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN}"
 
-    user_url = f"https://api.github.com/users/{username}"
-    repos_url = f"https://api.github.com/users/{username}/repos?sort=updated&per_page=10"
+    user_url = validate_safe_external_url(f"https://api.github.com/users/{username}", allowed_hosts={"api.github.com"})
+    repos_url = validate_safe_external_url(f"https://api.github.com/users/{username}/repos?sort=updated&per_page=10", allowed_hosts={"api.github.com"})
 
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False, event_hooks={"request": [_ssrf_request_hook]}) as client:
             user_res = await client.get(user_url, headers=headers)
             if user_res.status_code == 404:
                 raise HTTPException(status_code=404, detail=f"GitHub user '{username}' was not found.")
@@ -213,7 +262,10 @@ def normalize_linkedin_url(linkedin_url: str) -> str:
     if not raw:
         raise HTTPException(status_code=400, detail="LinkedIn profile URL is required.")
 
-    match = LINKEDIN_SLUG_RE.search(raw)
+    candidate = raw if "://" in raw else f"https://{raw}"
+    validate_safe_external_url(candidate, allowed_hosts={"linkedin.com", "www.linkedin.com"})
+    parsed = urlparse(candidate)
+    match = LINKEDIN_SLUG_RE.match(parsed.path or "")
     if not match:
         raise HTTPException(
             status_code=400,
@@ -387,9 +439,10 @@ async def _query_duckduckgo_linkedin(slug: str) -> Dict[str, Optional[str]]:
             "Accept-Language": "en-US,en;q=0.9",
         }
         try:
-            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            ddg_url = validate_safe_external_url("https://html.duckduckgo.com/html/", allowed_hosts={"html.duckduckgo.com"})
+            async with httpx.AsyncClient(timeout=10.0, follow_redirects=False, event_hooks={"request": [_ssrf_request_hook]}) as client:
                 resp = await client.get(
-                    "https://html.duckduckgo.com/html/",
+                    ddg_url,
                     params={"q": query_str},
                     headers=headers,
                 )
@@ -424,9 +477,10 @@ async def _query_bing_linkedin(slug: str) -> Dict[str, Optional[str]]:
         "Accept-Language": "en-US,en;q=0.9",
     }
     try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+        bing_url = validate_safe_external_url("https://www.bing.com/search", allowed_hosts={"www.bing.com"})
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False, event_hooks={"request": [_ssrf_request_hook]}) as client:
             resp = await client.get(
-                "https://www.bing.com/search",
+                bing_url,
                 params={"q": f"site:linkedin.com/in/{slug}"},
                 headers=headers,
             )
@@ -463,7 +517,8 @@ async def fetch_and_parse_linkedin(
     Step C: Fallback text & OpenGraph parsing for role, company, skills, city, bio, and @gmail.com.
     """
     normalized_url = normalize_linkedin_url(linkedin_url)
-    slug_m = LINKEDIN_SLUG_RE.search(normalized_url)
+    parsed_li = urlparse(normalized_url)
+    slug_m = LINKEDIN_SLUG_RE.match(parsed_li.path or "")
     slug = slug_m.group(1) if slug_m else ""
     fallback_clean = (profile_text_or_headline or "").strip()
 
@@ -549,9 +604,10 @@ async def fetch_and_parse_linkedin(
     og_desc: Optional[str] = None
     if not (extracted_headline or extracted_bio):
         try:
-            async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+            safe_li_url = validate_safe_external_url(normalized_url, allowed_hosts={"linkedin.com", "www.linkedin.com"})
+            async with httpx.AsyncClient(timeout=6.0, follow_redirects=False, event_hooks={"request": [_ssrf_request_hook]}) as client:
                 resp = await client.get(
-                    normalized_url,
+                    safe_li_url,
                     headers={
                         "User-Agent": "Mozilla/5.0 (compatible; REVA-AlumniSphere/2.0)",
                         "Accept-Language": "en-US,en;q=0.9",

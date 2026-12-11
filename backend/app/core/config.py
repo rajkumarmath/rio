@@ -5,13 +5,16 @@ class Settings(BaseSettings):
     # Database
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/alumnidb"
     
-    # Security
+    # Environment & Security
+    ENVIRONMENT: str = "production"
     SECRET_KEY: str = "placeholder_secret_key_change_in_production_32chars"
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
-    
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours (alumni)
+    ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES: int = 120  # 2 hours (admin)
+
     # CORS
     FRONTEND_URL: str = "http://localhost:3000"
+    BACKEND_CORS_ORIGINS: str = ""
 
     # Optional Email Configuration (Brevo HTTPS API preferred on Render, SMTP fallback)
     BREVO_API_KEY: Optional[str] = None

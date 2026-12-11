@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, model_validator
-from typing import List, Optional, Union
+from typing import Any, List, Optional, Union
 from datetime import date, datetime
 
 
@@ -238,38 +238,78 @@ AlumniAdminOut = AlumniPrivateSelfOut
 
 
 class AlumniProfileUpdate(BaseModel):
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    name: Optional[str] = None
-    phone: Optional[str] = None
-    contact_no: Optional[str] = None
-    location: Optional[str] = None
-    city: Optional[str] = None
-    bio: Optional[str] = None
-    personal_email: Optional[str] = None
-    linkedin_url: Optional[str] = None
-    github_url: Optional[str] = None
-    avatar_url: Optional[str] = None
+    first_name: Optional[str] = Field(default=None, max_length=50)
+    last_name: Optional[str] = Field(default=None, max_length=50)
+    name: Optional[str] = Field(default=None, max_length=120)
+    phone: Optional[str] = Field(default=None, max_length=30)
+    contact_no: Optional[str] = Field(default=None, max_length=30)
+    location: Optional[str] = Field(default=None, max_length=100)
+    city: Optional[str] = Field(default=None, max_length=100)
+    bio: Optional[str] = Field(default=None, max_length=1000)
+    personal_email: Optional[str] = Field(default=None, max_length=120)
+    linkedin_url: Optional[str] = Field(default=None, max_length=255)
+    github_url: Optional[str] = Field(default=None, max_length=255)
+    avatar_url: Optional[str] = Field(default=None, max_length=150000)
+    package_lpa: Optional[float] = None
     is_mentor: Optional[bool] = None
     open_to_mentor: Optional[bool] = None
     mentorship_topics: Optional[List[str]] = None
-    company: Optional[str] = None
-    job_role: Optional[str] = None
-    title: Optional[str] = None
+    company: Optional[str] = Field(default=None, max_length=150)
+    job_role: Optional[str] = Field(default=None, max_length=150)
+    title: Optional[str] = Field(default=None, max_length=150)
     show_package: Optional[bool] = None
     show_personal_email: Optional[bool] = None
     show_city: Optional[bool] = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def coerce_empty_strings_to_none(cls, raw: Any):
+        if not isinstance(raw, dict):
+            return raw
+        nullable_fields = (
+            "package_lpa",
+            "personal_email",
+            "linkedin_url",
+            "github_url",
+            "avatar_url",
+            "company",
+            "job_role",
+            "title",
+            "city",
+            "location",
+            "bio",
+            "contact_no",
+            "phone",
+        )
+        cleaned = dict(raw)
+        for field_name in nullable_fields:
+            if field_name in cleaned and isinstance(cleaned[field_name], str):
+                if cleaned[field_name].strip() == "":
+                    cleaned[field_name] = None
+        return cleaned
+
+    @model_validator(mode="after")
+    def validate_safe_avatar_scheme(self):
+        if self.avatar_url:
+            val = self.avatar_url.strip()
+            lower_val = val.lower()
+            if lower_val.startswith("data:image/svg+xml"):
+                raise ValueError("SVG data URIs are not permitted for avatar_url.")
+            if not (lower_val.startswith("data:image/") or lower_val.startswith("https://")):
+                raise ValueError("avatar_url must start with 'data:image/' or 'https://'.")
+            self.avatar_url = val
+        return self
+
 
 class GitHubSyncRequest(BaseModel):
-    github_url_or_username: str
+    github_url_or_username: str = Field(..., min_length=1, max_length=255)
     overwrite_existing: bool = False
 
 
 class LinkedInSyncRequest(BaseModel):
-    linkedin_url: str
-    profile_text_or_headline: Optional[str] = None
-    fallback_text: Optional[str] = None
+    linkedin_url: str = Field(..., min_length=1, max_length=255)
+    profile_text_or_headline: Optional[str] = Field(default=None, max_length=3000)
+    fallback_text: Optional[str] = Field(default=None, max_length=3000)
     overwrite_existing: bool = False
 
 

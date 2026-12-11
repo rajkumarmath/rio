@@ -15,5 +15,5 @@ export default async function NavbarAuth() {
     };
   }
 
-  return <Navbar userBadge={userBadge} />;
+  return <Navbar key={userBadge ? `alumni-${userBadge.alumniId}` : "guest"} userBadge={userBadge} />;
 }
