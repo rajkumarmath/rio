@@ -169,7 +169,7 @@ export default function ForgotPasswordPage() {
               }}
             >
               <div>
-                Reset OTP dispatched for <strong>{resolvedSrn}</strong> to{" "}
+                Reset OTP sent to <strong>{resolvedSrn}</strong> to{" "}
                 <strong>{initState?.masked_email}</strong>.
               </div>
               {initState?.can_switch_to_personal && (

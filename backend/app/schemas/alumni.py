@@ -60,7 +60,7 @@ class AlumniPublicOut(BaseModel):
 
     # Public GitHub & LinkedIn non-PII enrichment metadata
     github_username: Optional[str] = None
-    github_avatar_url: Optional[str] = None
+    github_avatar_url: Optional[str] = Field(default=None, exclude=True)
     github_bio: Optional[str] = None
     github_repos_count: Optional[int] = None
     github_followers: Optional[int] = None
@@ -108,8 +108,10 @@ class AlumniPublicOut(BaseModel):
             self.github_top_languages = []
         if self.linkedin_skills is None:
             self.linkedin_skills = []
-        if not (self.avatar_url and self.avatar_url.strip()):
-            self.avatar_url = self.github_avatar_url.strip() if (self.github_avatar_url and self.github_avatar_url.strip()) else None
+        raw_avatar = self.avatar_url.strip() if (self.avatar_url and self.avatar_url.strip()) else None
+        if raw_avatar and "avatars.githubusercontent.com" in raw_avatar.lower():
+            raw_avatar = None
+        self.avatar_url = raw_avatar
         if self.is_claimed and (self.show_personal_email is not False):
             resolved_contact = (self.personal_email or self.reva_email or "").strip() or None
         else:
@@ -176,7 +178,7 @@ class AlumniPrivateSelfOut(BaseModel):
     github_url: Optional[str] = None
     avatar_url: Optional[str] = None
     github_username: Optional[str] = None
-    github_avatar_url: Optional[str] = None
+    github_avatar_url: Optional[str] = Field(default=None, exclude=True)
     github_bio: Optional[str] = None
     github_repos_count: Optional[int] = None
     github_followers: Optional[int] = None
@@ -216,8 +218,10 @@ class AlumniPrivateSelfOut(BaseModel):
             self.github_top_languages = []
         if self.linkedin_skills is None:
             self.linkedin_skills = []
-        if not (self.avatar_url and self.avatar_url.strip()):
-            self.avatar_url = self.github_avatar_url.strip() if (self.github_avatar_url and self.github_avatar_url.strip()) else None
+        raw_avatar = self.avatar_url.strip() if (self.avatar_url and self.avatar_url.strip()) else None
+        if raw_avatar and "avatars.githubusercontent.com" in raw_avatar.lower():
+            raw_avatar = None
+        self.avatar_url = raw_avatar
         if self.is_claimed and (self.show_personal_email is not False):
             resolved_contact = (self.personal_email or self.reva_email or "").strip() or None
         else:

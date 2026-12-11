@@ -486,15 +486,67 @@ def test_github_linkedin_enrichment_and_public_privacy(db_session):
     db_session.refresh(prof)
 
     pub = AlumniPublicOut.model_validate(prof).model_dump()
+    assert prof.avatar_url is None
+    assert prof.github_avatar_url is None
     assert pub["srn"] == "R22EH099"
     assert pub["github_username"] == "kirandesai"
     assert pub["github_repos_count"] == 18
     assert pub["github_top_languages"] == ["Python", "TypeScript", "SQL"]
     assert pub["linkedin_headline"] == "ML Engineer at Walmart Global Tech"
+    assert "github_avatar_url" not in pub
+    assert pub["avatar_url"] is None
     assert "contact_no" not in pub
     assert "personal_email" not in pub
     assert "reva_email" not in pub
     assert "dob" not in pub
+
+    # Even if a legacy GitHub avatar URL existed in avatar_url, AlumniPublicOut strips it
+    prof.avatar_url = "https://avatars.githubusercontent.com/u/1?v=4"
+    pub_stripped = AlumniPublicOut.model_validate(prof).model_dump()
+    assert pub_stripped["avatar_url"] is None
+
+
+def test_linkedin_search_index_enrichment(monkeypatch):
+    """Verify Layer 1 DuckDuckGo/Bing fallback parses role, company, city, and Gmail from public snippets."""
+    from app.services import profile_enrichment as pe
+
+    class FakeResp:
+        def __init__(self, status_code: int, text: str):
+            self.status_code = status_code
+            self.text = text
+
+    class FakeClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, **kwargs):
+            if "bing.com/search" in url:
+                return FakeResp(
+                    200,
+                    '<li class="b_algo"><h2><a href="https://in.linkedin.com/in/meghana-ullas">'
+                    "Meghana U - Software Engineer - METTLER TOLEDO | LinkedIn</a></h2>"
+                    "<p>Location: Bengaluru, Karnataka. Building FastAPI and React services. meghana.ullas@gmail.com</p></li>",
+                )
+            return FakeResp(200, "<html></html>")
+
+    monkeypatch.setattr(pe.httpx, "AsyncClient", FakeClient)
+    coro = pe.fetch_linkedin_profile("https://www.linkedin.com/in/meghana-ullas")
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as stop:
+        data = stop.value
+    assert data["status"] == "ok"
+    assert data["job_role"] == "Software Engineer"
+    assert data["company"] == "METTLER TOLEDO"
+    assert data["city"] == "Bengaluru"
+    assert data["extracted_gmail"] == "meghana.ullas@gmail.com"
 
 
 def test_brevo_otp_email_delivery_and_fallback(monkeypatch, capsys):

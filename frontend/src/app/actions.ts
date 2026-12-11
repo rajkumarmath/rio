@@ -56,6 +56,7 @@ export async function login(_prevState: ActionState | null, formData: FormData):
     const token = data.access_token;
 
     const cookieStore = await cookies();
+    cookieStore.delete("alumni_session");
     cookieStore.set("admin_token", token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -147,9 +148,11 @@ export async function verifyClaimAction(
     }
 
     const cookieStore = await cookies();
+    cookieStore.delete("admin_token");
     cookieStore.set(
       "alumni_session",
       JSON.stringify({
+        role: "alumni",
         alumni_id: data.alumni_id,
         srn: data.srn,
         email: data.email,
@@ -166,19 +169,6 @@ export async function verifyClaimAction(
         maxAge: 60 * 60 * 24 * 7,
       }
     );
-
-    const avatarEntry = formData.get("avatar_file");
-    if (avatarEntry instanceof File && avatarEntry.size > 0 && data.alumni_id && data.access_token) {
-      const uploadForm = new FormData();
-      uploadForm.append("file", avatarEntry);
-      await fetch(`${API_BASE_URL}/api/alumni/${data.alumni_id}/avatar`, {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${data.access_token}`,
-        },
-        body: uploadForm,
-      }).catch(() => null);
-    }
 
     revalidatePath("/alumni");
     revalidatePath(`/alumni/${data.alumni_id}`);
@@ -221,9 +211,11 @@ export async function loginAlumni(_prevState: ActionState | null, formData: Form
 
     const data = await res.json();
     const cookieStore = await cookies();
+    cookieStore.delete("admin_token");
     cookieStore.set(
       "alumni_session",
       JSON.stringify({
+        role: "alumni",
         alumni_id: data.alumni_id,
         srn: data.srn,
         email: data.email,
@@ -241,7 +233,8 @@ export async function loginAlumni(_prevState: ActionState | null, formData: Form
       }
     );
 
-    targetUrl = redirectTo || `/alumni/${data.alumni_id}/edit`;
+    const safeRedirect = redirectTo && !redirectTo.startsWith("/admin") ? redirectTo : `/alumni/${data.alumni_id}/edit`;
+    targetUrl = safeRedirect;
   } catch (err: unknown) {
     if (err instanceof Error && err.message.includes("NEXT_REDIRECT")) throw err;
     return { error: "Network error during alumni authentication." };

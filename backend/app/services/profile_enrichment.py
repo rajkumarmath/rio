@@ -167,7 +167,6 @@ async def fetch_github_profile(github_input: str) -> Dict[str, Any]:
     return {
         "github_username": user_data.get("login") or username,
         "github_url": user_data.get("html_url") or f"https://github.com/{username}",
-        "github_avatar_url": user_data.get("avatar_url"),
         "name": cleaned_name,
         "github_bio": cleaned_bio,
         "company": cleaned_company,
@@ -183,18 +182,15 @@ def sync_github_to_profile(
     github_data: Dict[str, Any],
     overwrite_existing: bool = False,
 ) -> AlumniProfile:
-    """Apply fetched GitHub metadata to an AlumniProfile without clobbering manual fields unless requested."""
+    """Apply fetched GitHub metadata (without fetching/overwriting avatar) to an AlumniProfile."""
     profile.github_username = github_data.get("github_username")
     profile.github_url = github_data.get("github_url")
-    profile.github_avatar_url = github_data.get("github_avatar_url")
+    profile.github_avatar_url = None
     profile.github_bio = github_data.get("github_bio")
     profile.github_repos_count = github_data.get("github_repos_count")
     profile.github_followers = github_data.get("github_followers")
     profile.github_top_languages = github_data.get("github_top_languages") or []
     profile.github_last_synced_at = datetime.now(timezone.utc)
-
-    if github_data.get("github_avatar_url") and (overwrite_existing or not profile.avatar_url):
-        profile.avatar_url = github_data["github_avatar_url"]
 
     if github_data.get("github_bio") and (overwrite_existing or not profile.bio):
         profile.bio = github_data["github_bio"]
@@ -374,42 +370,86 @@ def _strip_html_tags(raw: str) -> str:
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw or ""))).strip()
 
 
+USER_AGENTS = [
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Firefox/128.0",
+]
+
+
 async def _query_duckduckgo_linkedin(slug: str) -> Dict[str, Optional[str]]:
     """Query DuckDuckGo HTML public search index for indexed LinkedIn title and snippet."""
+    queries = [f'"linkedin.com/in/{slug}"', f"site:linkedin.com/in/{slug}"]
+    for idx, query_str in enumerate(queries):
+        headers = {
+            "User-Agent": USER_AGENTS[idx % len(USER_AGENTS)],
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
+        try:
+            async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+                resp = await client.get(
+                    "https://html.duckduckgo.com/html/",
+                    params={"q": query_str},
+                    headers=headers,
+                )
+                if resp.status_code != 200 or not resp.text:
+                    continue
+
+                titles = re.findall(
+                    r'<a[^>]+class=["\'][^"\']*result__a[^"\']*["\'][^>]*>(.*?)</a>',
+                    resp.text,
+                    re.IGNORECASE | re.DOTALL,
+                )
+                snippets = re.findall(
+                    r'<(?:a|div|span)[^>]+class=["\'][^"\']*result__snippet[^"\']*["\'][^>]*>(.*?)</(?:a|div|span)>',
+                    resp.text,
+                    re.IGNORECASE | re.DOTALL,
+                )
+                if titles:
+                    return {
+                        "title": _strip_html_tags(titles[0]),
+                        "snippet": _strip_html_tags(snippets[0]) if snippets else None,
+                    }
+        except httpx.HTTPError:
+            continue
+    return {}
+
+
+async def _query_bing_linkedin(slug: str) -> Dict[str, Optional[str]]:
+    """Query Bing public web search index for LinkedIn title and snippet."""
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "User-Agent": USER_AGENTS[1],
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
     }
     try:
         async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
             resp = await client.get(
-                "https://html.duckduckgo.com/html/",
+                "https://www.bing.com/search",
                 params={"q": f"site:linkedin.com/in/{slug}"},
                 headers=headers,
             )
             if resp.status_code != 200 or not resp.text:
                 return {}
 
-            titles = re.findall(
-                r'<a[^>]+class=["\'][^"\']*result__a[^"\']*["\'][^>]*>(.*?)</a>',
+            algo_blocks = re.findall(
+                r'<li[^>]+class=["\'][^"\']*b_algo[^"\']*["\'][^>]*>(.*?)</li>',
                 resp.text,
                 re.IGNORECASE | re.DOTALL,
             )
-            snippets = re.findall(
-                r'<(?:a|div|span)[^>]+class=["\'][^"\']*result__snippet[^"\']*["\'][^>]*>(.*?)</(?:a|div|span)>',
-                resp.text,
-                re.IGNORECASE | re.DOTALL,
-            )
-            if not titles:
-                return {}
-
-            return {
-                "title": _strip_html_tags(titles[0]),
-                "snippet": _strip_html_tags(snippets[0]) if snippets else None,
-            }
+            for block in algo_blocks[:3]:
+                if "linkedin.com" not in block.lower():
+                    continue
+                h2_m = re.search(r"<h2[^>]*>(.*?)</h2>", block, re.IGNORECASE | re.DOTALL)
+                p_m = re.search(r"<p[^>]*>(.*?)</p>", block, re.IGNORECASE | re.DOTALL)
+                title = _strip_html_tags(h2_m.group(1)) if h2_m else None
+                snippet = _strip_html_tags(p_m.group(1)) if p_m else None
+                if title:
+                    return {"title": title, "snippet": snippet}
     except httpx.HTTPError:
-        return {}
+        pass
+    return {}
 
 
 async def fetch_and_parse_linkedin(
@@ -489,18 +529,20 @@ async def fetch_and_parse_linkedin(
         except httpx.HTTPError:
             pass
 
-    # Step B: Public DuckDuckGo Search Index lookup (avoids LinkedIn 999 IP block)
+    # Step B: Public Search Engine Index lookup (DuckDuckGo + Bing, bypasses LinkedIn 999 IP block)
     if not (extracted_headline or extracted_bio) and slug:
-        ddg = await _query_duckduckgo_linkedin(slug)
-        if ddg.get("title"):
-            t_info = _parse_linkedin_title_string(ddg["title"] or "")
+        search_hit = await _query_duckduckgo_linkedin(slug)
+        if not search_hit.get("title"):
+            search_hit = await _query_bing_linkedin(slug)
+        if search_hit.get("title"):
+            t_info = _parse_linkedin_title_string(search_hit["title"] or "")
             extracted_name = extracted_name or t_info["name"]
             extracted_role = extracted_role or t_info["job_role"]
             extracted_company = extracted_company or t_info["company"]
             extracted_headline = extracted_headline or t_info["headline"]
-        if ddg.get("snippet"):
-            extracted_bio = ddg["snippet"]
-            extracted_city = extracted_city or _extract_city_from_snippet(ddg["snippet"] or "")
+        if search_hit.get("snippet"):
+            extracted_bio = search_hit["snippet"]
+            extracted_city = extracted_city or _extract_city_from_snippet(search_hit["snippet"] or "")
 
     # Step B2: Direct OpenGraph + JSON-LD fallback only if search index returned nothing
     og_title: Optional[str] = None

@@ -3,11 +3,17 @@ import type { NextRequest } from 'next/server';
 
 export default function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const adminToken = request.cookies.get('admin_token');
+  const alumniSession = request.cookies.get('alumni_session');
 
-  // Protect all /admin routes except /admin/login
+  // Strict role isolation: alumni sessions must never access /admin routes
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
-    const token = request.cookies.get('admin_token');
-    if (!token) {
+    if (alumniSession) {
+      const url = request.nextUrl.clone();
+      url.pathname = '/alumni';
+      return NextResponse.redirect(url);
+    }
+    if (!adminToken) {
       const url = request.nextUrl.clone();
       url.pathname = '/admin/login';
       return NextResponse.redirect(url);
@@ -16,8 +22,7 @@ export default function proxy(request: NextRequest) {
 
   // Redirect authenticated admins away from login
   if (pathname === '/admin/login') {
-    const token = request.cookies.get('admin_token');
-    if (token) {
+    if (adminToken && !alumniSession) {
       const url = request.nextUrl.clone();
       url.pathname = '/admin';
       return NextResponse.redirect(url);

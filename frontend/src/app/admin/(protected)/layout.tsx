@@ -1,11 +1,19 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { logout } from "@/app/actions";
+import { redirect } from "next/navigation";
+import { getAdminSession, getAlumniSession, logout } from "@/app/actions";
 
-export default function AdminProtectedLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+async function AdminRoleGuard({ children }: { children: React.ReactNode }) {
+  const alumniSession = await getAlumniSession();
+  const isAdmin = await getAdminSession();
+
+  if (alumniSession) {
+    redirect("/alumni");
+  }
+  if (!isAdmin) {
+    redirect("/signin");
+  }
+
   return (
     <div className="container py-lg">
       <div className="grid gap-lg admin-sidebar-grid">
@@ -66,5 +74,17 @@ export default function AdminProtectedLayout({
         <main style={{ minWidth: 0 }}>{children}</main>
       </div>
     </div>
+  );
+}
+
+export default function AdminProtectedLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <Suspense fallback={<div className="container py-lg text-center text-secondary">Verifying administrator access...</div>}>
+      <AdminRoleGuard>{children}</AdminRoleGuard>
+    </Suspense>
   );
 }

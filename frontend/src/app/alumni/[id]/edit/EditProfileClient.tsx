@@ -32,9 +32,11 @@ const PRESET_TOPICS = [
 export default function EditProfileClient({
   id,
   authToken,
+  sessionAlumniId,
 }: {
   id: string;
   authToken?: string;
+  sessionAlumniId?: number;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -94,7 +96,7 @@ export default function EditProfileClient({
     setBio(data.bio || data.github_bio || "");
     setLinkedinUrl(data.linkedin_url || "");
     setGithubUrl(data.github_url || data.github_username || "");
-    setAvatarUrl(data.avatar_url || data.github_avatar_url || "");
+    setAvatarUrl(data.avatar_url || "");
     setOpenToMentor(Boolean(data.open_to_mentor || data.is_mentor));
     setMentorshipTopics(data.mentorship_topics || []);
     setShowPackage(Boolean(data.show_package));
@@ -108,6 +110,17 @@ export default function EditProfileClient({
   };
 
   useEffect(() => {
+    try {
+      window.localStorage.removeItem("admin_token");
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (!authToken || (sessionAlumniId !== undefined && Number(sessionAlumniId) !== Number(id))) {
+      router.replace("/signin");
+      return;
+    }
+
     async function loadProfile() {
       try {
         const [data, oauthStatus] = await Promise.all([
@@ -123,7 +136,7 @@ export default function EditProfileClient({
       }
     }
     loadProfile();
-  }, [id, authToken]);
+  }, [id, authToken, sessionAlumniId, router]);
 
   const toggleTopic = (topic: string) => {
     setMentorshipTopics((prev) =>
@@ -141,7 +154,6 @@ export default function EditProfileClient({
 
   const previewAvatar = getAlumniAvatarUrl({
     avatar_url: avatarUrl,
-    github_avatar_url: profile?.github_avatar_url,
   });
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -404,7 +416,7 @@ export default function EditProfileClient({
           <div style={{ padding: "1.15rem", background: "#f8f9fa", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
             <h3 style={{ fontSize: "1rem", color: "#1e293b", marginBottom: "0.35rem" }}>GitHub Profile Sync</h3>
             <p className="text-xs mb-sm" style={{ color: "#64748b" }}>
-              Fetches avatar, public repos, followers, bio, and top 4 languages via GitHub REST API.
+              Fetches public repos, followers, bio, and top 4 languages via GitHub REST API.
             </p>
             <input
               type="text"
@@ -564,7 +576,7 @@ export default function EditProfileClient({
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-lg">
-          {/* Avatar (only shown when real photo exists) + Explicit Photo Upload Controls */}
+          {/* Profile Picture Manager (Gallery Add / Replace / Remove) */}
           <div
             id="photo-upload"
             style={{
@@ -591,6 +603,9 @@ export default function EditProfileClient({
               )}
 
               <div>
+                <div className="text-xs font-semibold uppercase tracking-wide mb-xs" style={{ color: "#e85d04" }}>
+                  Profile Picture
+                </div>
                 <div style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1e293b" }}>
                   {firstName} {lastName}
                 </div>
@@ -623,7 +638,7 @@ export default function EditProfileClient({
               <input
                 ref={photoInputRef}
                 type="file"
-                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp"
                 style={{ display: "none" }}
                 onChange={handlePhotoUpload}
               />
@@ -637,8 +652,8 @@ export default function EditProfileClient({
                 {uploadingPhoto
                   ? "Uploading..."
                   : previewAvatar
-                    ? "Change Profile Photo"
-                    : "Add Profile Photo"}
+                    ? "Replace Photo"
+                    : "Add Photo from Gallery"}
               </button>
               {previewAvatar && (
                 <button

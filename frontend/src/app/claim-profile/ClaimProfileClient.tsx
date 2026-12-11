@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useActionState } from "react";
+import { useState, useActionState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { initiateClaimAction, verifyClaimAction, ActionState } from "@/app/actions";
@@ -23,11 +23,18 @@ export default function ClaimProfileClient() {
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null);
   const [resetToStep1, setResetToStep1] = useState(false);
 
   const stepTwoActive = Boolean(initState?.success && initState?.srn && !resetToStep1);
   const verifiedSrn = initState?.srn || srn.trim().toUpperCase();
+
+  useEffect(() => {
+    try {
+      window.localStorage.removeItem("admin_token");
+    } catch {
+      // Ignore storage access errors
+    }
+  }, [stepTwoActive]);
 
   const handleResendPersonalOtp = () => {
     const fd = new FormData();
@@ -190,7 +197,17 @@ export default function ClaimProfileClient() {
 
         {/* Step 2: OTP + Password */}
         {stepTwoActive && (
-          <form action={verifyFormAction} className="flex flex-col gap-md">
+          <form
+            action={verifyFormAction}
+            onSubmit={() => {
+              try {
+                window.localStorage.removeItem("admin_token");
+              } catch {
+                // Ignore storage access errors
+              }
+            }}
+            className="flex flex-col gap-md"
+          >
             <input type="hidden" name="srn" value={verifiedSrn} />
 
             <div
@@ -204,7 +221,7 @@ export default function ClaimProfileClient() {
               }}
             >
               <div>
-                OTP dispatched for <strong>{verifiedSrn}</strong> to{" "}
+                OTP Sent to <strong>{verifiedSrn}</strong> to{" "}
                 <strong>{initState?.masked_email}</strong>.
               </div>
               {initState?.can_switch_to_personal && (
@@ -303,60 +320,6 @@ export default function ClaimProfileClient() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
-            </div>
-
-            {/* Optional Profile Photo Upload Right Below Password */}
-            <div
-              style={{
-                padding: "0.95rem 1rem",
-                background: "#f8f9fa",
-                borderRadius: "6px",
-                border: "1px solid #e5e7eb",
-              }}
-            >
-              <label
-                htmlFor="claim-avatar-upload"
-                className="text-sm font-semibold mb-xs block"
-                style={{ color: "#1e293b" }}
-              >
-                Add Profile Photo (Optional)
-              </label>
-              <div className="flex items-center gap-md" style={{ flexWrap: "wrap" }}>
-                {avatarPreviewUrl && (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={avatarPreviewUrl}
-                    alt="Selected profile photo preview"
-                    className="avatar-circle"
-                    style={{ width: "56px", height: "56px", border: "2px solid #e85d04" }}
-                  />
-                )}
-                <label
-                  htmlFor="claim-avatar-upload"
-                  className="btn btn-outline"
-                  style={{ cursor: "pointer", padding: "0.45rem 0.9rem", fontSize: "0.84rem" }}
-                >
-                  {avatarPreviewUrl ? "Change Profile Photo" : "Add Profile Photo"}
-                </label>
-                <input
-                  id="claim-avatar-upload"
-                  type="file"
-                  name="avatar_file"
-                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setAvatarPreviewUrl(URL.createObjectURL(file));
-                    } else {
-                      setAvatarPreviewUrl(null);
-                    }
-                  }}
-                />
-                <span className="text-xs" style={{ color: "#64748b" }}>
-                  JPG, PNG, or WebP up to 3 MB
-                </span>
-              </div>
             </div>
 
             <div className="flex gap-sm mt-xs" style={{ flexWrap: "wrap" }}>

@@ -232,7 +232,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                         cursor: "pointer",
                       }}
                     >
-                      Logout (View as Visitor)
+                      Logout
                     </button>
                   </form>
                 </div>
@@ -336,7 +336,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
                     className="btn btn-outline"
                     style={{ width: "100%", color: "#991b1b", borderColor: "#fca5a5", background: "#fee2e2" }}
                   >
-                    Logout (View as Visitor)
+                    Logout
                   </button>
                 </form>
               </div>

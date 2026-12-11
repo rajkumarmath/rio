@@ -1,9 +1,8 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAlumniProfile } from "@/lib/api";
-import { getAlumniSession, getAdminSession, getActiveAuthToken } from "@/app/actions";
+import { getAlumniSession } from "@/app/actions";
 import EditProfileClient from "./EditProfileClient";
-import AlumniAuthGate from "./AlumniAuthGate";
 
 export const instant = false;
 
@@ -14,49 +13,41 @@ export default async function EditAlumniProfilePage({
 }) {
   const { id } = await params;
   const numId = parseInt(id, 10);
-  const authToken = await getActiveAuthToken();
-
-  let profile = null;
-  try {
-    profile = await getAlumniProfile(numId, authToken);
-  } catch {
-    notFound();
-  }
-
-  if (!profile) {
+  if (Number.isNaN(numId)) {
     notFound();
   }
 
   const alumniSession = await getAlumniSession();
-  const isAdmin = await getAdminSession();
 
-  if (isAdmin) {
-    redirect(`/admin/alumni/${numId}/edit`);
+  // Strict alumni isolation: only the exact claimed alumnus can edit their profile here
+  if (!alumniSession || Number(alumniSession.alumni_id) !== numId) {
+    redirect("/signin");
   }
 
-  const isAuthorizedAlumnus = Boolean(
-    profile.is_claimed &&
-    alumniSession &&
-    Number(alumniSession.alumni_id) === numId
-  );
+  let profile = null;
+  try {
+    profile = await getAlumniProfile(numId, alumniSession.token);
+  } catch {
+    notFound();
+  }
+
+  if (!profile || !profile.is_claimed) {
+    redirect("/signin");
+  }
 
   return (
     <Suspense
       fallback={
         <div className="container py-lg text-center text-secondary">
-          Loading alumni profile verification...
+          Loading alumni profile editor...
         </div>
       }
     >
-      {isAuthorizedAlumnus ? (
-        <EditProfileClient id={id} authToken={alumniSession?.token} />
-      ) : (
-        <AlumniAuthGate
-          id={id}
-          srn={profile.srn}
-          name={profile.name || `${profile.first_name} ${profile.last_name}`}
-        />
-      )}
+      <EditProfileClient
+        id={id}
+        authToken={alumniSession.token}
+        sessionAlumniId={alumniSession.alumni_id}
+      />
     </Suspense>
   );
 }

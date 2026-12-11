@@ -13,7 +13,6 @@ interface AdminAlumniActionState {
 interface GitHubPreview {
   github_username?: string;
   github_url?: string;
-  github_avatar_url?: string;
   github_bio?: string;
   company?: string;
   city?: string;
@@ -407,15 +406,6 @@ export default function AdminAlumniForm({
 
           {githubPreview && (
             <div className="flex items-center gap-sm mt-sm" style={{ padding: "0.75rem", background: "#ffffff", borderRadius: "6px", border: "1px solid #e5e7eb" }}>
-              {githubPreview.github_avatar_url && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={githubPreview.github_avatar_url}
-                  alt={githubPreview.github_username || "GitHub Avatar"}
-                  className="avatar-circle"
-                  style={{ width: "44px", height: "44px" }}
-                />
-              )}
               <div className="text-xs" style={{ color: "#334155" }}>
                 <strong>@{githubPreview.github_username}</strong> &bull; {githubPreview.github_repos_count ?? 0} Public Repos
                 {githubPreview.github_top_languages && githubPreview.github_top_languages.length > 0 && (

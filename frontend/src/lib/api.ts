@@ -126,6 +126,9 @@ export interface Alumni {
 export function resolveAvatarUrl(rawUrl?: string | null): string | null {
   if (!rawUrl || !rawUrl.trim()) return null;
   const trimmed = rawUrl.trim();
+  if (trimmed.toLowerCase().includes("avatars.githubusercontent.com")) {
+    return null;
+  }
   if (trimmed.startsWith("/uploads/")) {
     return `${API_BASE_URL}${trimmed}`;
   }
@@ -134,13 +137,8 @@ export function resolveAvatarUrl(rawUrl?: string | null): string | null {
 
 export function getAlumniAvatarUrl(alumnus: {
   avatar_url?: string | null;
-  github_avatar_url?: string | null;
 }): string | null {
-  const explicit = resolveAvatarUrl(alumnus.avatar_url);
-  if (explicit) return explicit;
-  const gh = resolveAvatarUrl(alumnus.github_avatar_url);
-  if (gh) return gh;
-  return null;
+  return resolveAvatarUrl(alumnus.avatar_url);
 }
 
 export function buildGmailComposeUrl(email: string, alumniName: string): string {
