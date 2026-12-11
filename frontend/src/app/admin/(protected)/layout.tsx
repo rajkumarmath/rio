@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAdminSession, getAlumniSession, logout } from "@/app/actions";
+import { getAdminInquiries } from "@/lib/adminApi";
 
 async function AdminRoleGuard({ children }: { children: React.ReactNode }) {
   const alumniSession = await getAlumniSession();
@@ -12,6 +13,14 @@ async function AdminRoleGuard({ children }: { children: React.ReactNode }) {
   }
   if (!isAdmin) {
     redirect("/signin");
+  }
+
+  let openInquiriesCount = 0;
+  try {
+    const inquiriesSummary = await getAdminInquiries("open");
+    openInquiriesCount = inquiriesSummary.open_count ?? 0;
+  } catch {
+    openInquiriesCount = 0;
   }
 
   return (
@@ -53,6 +62,32 @@ async function AdminRoleGuard({ children }: { children: React.ReactNode }) {
               style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#334155" }}
             >
               Announcements
+            </Link>
+            <Link
+              href="/admin/inquiries"
+              className="font-semibold text-sm flex items-center justify-between"
+              style={{ padding: "0.55rem 0.75rem", borderRadius: "6px", color: "#1e293b" }}
+            >
+              <span>Helpdesk Inquiries</span>
+              {openInquiriesCount > 0 && (
+                <span
+                  style={{
+                    minWidth: "22px",
+                    height: "20px",
+                    padding: "0 6px",
+                    borderRadius: "4px",
+                    background: "#e85d04",
+                    color: "#ffffff",
+                    fontSize: "0.72rem",
+                    fontWeight: 700,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {openInquiriesCount}
+                </span>
+              )}
             </Link>
             <Link
               href="/admin/import"

@@ -1059,3 +1059,51 @@ export async function deleteConversationAction(convId: number): Promise<{ succes
     return { error: "Network error while deleting conversation" };
   }
 }
+
+export async function updateHelpdeskInquiryAction(
+  inquiryId: number,
+  payload: { status?: "open" | "resolved"; admin_notes?: string | null }
+): Promise<{ data?: unknown; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/inquiries/${inquiryId}`, {
+      method: "PATCH",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to update helpdesk inquiry" };
+    revalidatePath("/admin", "layout");
+    revalidatePath("/admin/inquiries");
+    return { data };
+  } catch {
+    return { error: "Network error while updating inquiry" };
+  }
+}
+
+export async function deleteHelpdeskInquiryAction(
+  inquiryId: number
+): Promise<{ success?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/inquiries/${inquiryId}`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    if (!res.ok) return { error: "Failed to delete inquiry" };
+    revalidatePath("/admin", "layout");
+    revalidatePath("/admin/inquiries");
+    return { success: true };
+  } catch {
+    return { error: "Network error while deleting inquiry" };
+  }
+}

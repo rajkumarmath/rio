@@ -1,13 +1,18 @@
-from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+import html as html_lib
+from typing import List, Optional
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.database import get_db
 from app.models import (
     AdministrativeUser,
     SiteSectionContent,
     AlumniConversation,
     CampusEvent,
+    HelpdeskInquiry,
 )
 from app.schemas.cms import (
     PortalDataResponse,
@@ -19,12 +24,17 @@ from app.schemas.cms import (
     CampusEventCreate,
     CampusEventUpdate,
     CampusEventOut,
+    HelpdeskInquiryCreate,
+    HelpdeskInquiryUpdate,
+    HelpdeskInquiryOut,
+    HelpdeskInquiryAdminListOut,
 )
 from app.api.deps import get_current_admin
 from app.services.cms_seed import ensure_cms_seeded
 
 router = APIRouter()
 admin_router = APIRouter()
+inquiries_admin_router = APIRouter()
 
 
 @router.get("/portal-data", response_model=PortalDataResponse)
@@ -242,5 +252,120 @@ def delete_conversation(
     if not conv:
         raise HTTPException(status_code=404, detail="Alumni conversation not found")
     db.delete(conv)
+    db.commit()
+    return None
+
+
+def _send_inquiry_notification(inquiry: HelpdeskInquiry) -> None:
+    """Optionally notify admin email via Brevo HTTPS API when configured; never fails the submission."""
+    if not (settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip() and settings.SMTP_FROM_EMAIL):
+        return
+    admin_recipient = settings.SMTP_FROM_EMAIL.strip()
+    safe_name = html_lib.escape(inquiry.full_name)
+    safe_email = html_lib.escape(inquiry.email)
+    safe_srn = html_lib.escape(inquiry.srn or "N/A")
+    safe_topic = html_lib.escape(inquiry.topic)
+    safe_msg = html_lib.escape(inquiry.message).replace("\n", "<br/>")
+    try:
+        httpx.post(
+            "https://api.brevo.com/v3/smtp/email",
+            headers={
+                "api-key": settings.BREVO_API_KEY.strip(),
+                "Content-Type": "application/json",
+                "accept": "application/json",
+            },
+            json={
+                "sender": {"name": "REVA AlumniSphere Helpdesk", "email": admin_recipient},
+                "replyTo": {"email": inquiry.email, "name": inquiry.full_name},
+                "to": [{"email": admin_recipient}],
+                "subject": f"[Helpdesk #INQ-{inquiry.id}] {inquiry.topic} — {inquiry.full_name}",
+                "htmlContent": (
+                    f"<div style='font-family:Segoe UI,Arial,sans-serif;max-width:560px;padding:18px;border:1px solid #e5e7eb;border-radius:8px;'>"
+                    f"<h3 style='color:#1e293b;margin-top:0;'>New Helpdesk Inquiry (#INQ-{inquiry.id})</h3>"
+                    f"<p><strong>Name:</strong> {safe_name}<br/>"
+                    f"<strong>Email:</strong> {safe_email}<br/>"
+                    f"<strong>SRN:</strong> {safe_srn}<br/>"
+                    f"<strong>Topic:</strong> {safe_topic}</p>"
+                    f"<div style='background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:6px;'>{safe_msg}</div>"
+                    f"</div>"
+                ),
+            },
+            timeout=5.0,
+        )
+    except Exception:
+        pass
+
+
+@router.post("/inquiries", response_model=HelpdeskInquiryOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("3/15minutes")
+def submit_helpdesk_inquiry(
+    request: Request,
+    payload: HelpdeskInquiryCreate,
+    db: Session = Depends(get_db),
+):
+    clean_srn = payload.srn.strip().upper() if payload.srn and payload.srn.strip() else None
+    inquiry = HelpdeskInquiry(
+        full_name=payload.full_name.strip(),
+        email=str(payload.email).strip().lower(),
+        srn=clean_srn,
+        topic=payload.topic.strip(),
+        message=payload.message.strip(),
+        status="open",
+    )
+    db.add(inquiry)
+    db.commit()
+    db.refresh(inquiry)
+    _send_inquiry_notification(inquiry)
+    return HelpdeskInquiryOut.model_validate(inquiry)
+
+
+@inquiries_admin_router.get("", response_model=HelpdeskInquiryAdminListOut)
+@inquiries_admin_router.get("/", response_model=HelpdeskInquiryAdminListOut, include_in_schema=False)
+def list_helpdesk_inquiries_admin(
+    status_filter: Optional[str] = Query(None, alias="status"),
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    open_count = db.query(HelpdeskInquiry).filter(HelpdeskInquiry.status == "open").count()
+    query = db.query(HelpdeskInquiry)
+    if status_filter and status_filter.strip().lower() in ("open", "resolved"):
+        query = query.filter(HelpdeskInquiry.status == status_filter.strip().lower())
+    rows = query.order_by(HelpdeskInquiry.created_at.desc(), HelpdeskInquiry.id.desc()).all()
+    return HelpdeskInquiryAdminListOut(
+        items=[HelpdeskInquiryOut.model_validate(r) for r in rows],
+        open_count=open_count,
+        total=len(rows),
+    )
+
+
+@inquiries_admin_router.patch("/{inquiry_id}", response_model=HelpdeskInquiryOut)
+def update_helpdesk_inquiry_admin(
+    inquiry_id: int,
+    payload: HelpdeskInquiryUpdate,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    inquiry = db.query(HelpdeskInquiry).filter(HelpdeskInquiry.id == inquiry_id).first()
+    if not inquiry:
+        raise HTTPException(status_code=404, detail="Helpdesk inquiry not found")
+    if payload.status is not None:
+        inquiry.status = payload.status
+    if "admin_notes" in payload.model_fields_set:
+        inquiry.admin_notes = payload.admin_notes.strip() if payload.admin_notes else None
+    db.commit()
+    db.refresh(inquiry)
+    return HelpdeskInquiryOut.model_validate(inquiry)
+
+
+@inquiries_admin_router.delete("/{inquiry_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_helpdesk_inquiry_admin(
+    inquiry_id: int,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    inquiry = db.query(HelpdeskInquiry).filter(HelpdeskInquiry.id == inquiry_id).first()
+    if not inquiry:
+        raise HTTPException(status_code=404, detail="Helpdesk inquiry not found")
+    db.delete(inquiry)
     db.commit()
     return None

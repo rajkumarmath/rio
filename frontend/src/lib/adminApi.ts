@@ -116,3 +116,26 @@ export async function getAdminAnnouncement(id: number): Promise<Announcement> {
 export async function getAdminPortalData(): Promise<PortalData> {
   return fetchAdminApi<PortalData>("/api/admin/cms/portal-data");
 }
+
+export interface HelpdeskInquiry {
+  id: number;
+  full_name: string;
+  email: string;
+  srn?: string | null;
+  topic: string;
+  message: string;
+  status: "open" | "resolved" | string;
+  admin_notes?: string | null;
+  created_at?: string | null;
+}
+
+export interface AdminInquiriesResponse {
+  items: HelpdeskInquiry[];
+  open_count: number;
+  total: number;
+}
+
+export async function getAdminInquiries(status?: string): Promise<AdminInquiriesResponse> {
+  const qs = status && status !== "all" ? `?status=${encodeURIComponent(status)}` : "";
+  return fetchAdminApi<AdminInquiriesResponse>(`/api/admin/inquiries${qs}`);
+}

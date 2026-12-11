@@ -94,6 +94,7 @@ app.include_router(referrals.router, prefix="/api/referrals", tags=["referrals"]
 app.include_router(referrals.router, prefix="/referrals", include_in_schema=False)
 app.include_router(cms.router, prefix="/api/cms", tags=["cms"])
 app.include_router(cms.admin_router, prefix="/api/admin/cms", tags=["admin_cms"])
+app.include_router(cms.inquiries_admin_router, prefix="/api/admin/inquiries", tags=["admin_inquiries"])
 app.include_router(association.router, prefix="/api/association", tags=["association"])
 app.include_router(announcements.router, prefix="/api/announcements", tags=["announcements"])
 

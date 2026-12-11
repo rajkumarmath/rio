@@ -1,6 +1,16 @@
 "use client";
 
 import { useState, FormEvent } from "react";
+import { API_BASE_URL } from "@/lib/api";
+
+interface SubmittedTicket {
+  id: number;
+  full_name: string;
+  email: string;
+  srn?: string | null;
+  topic: string;
+  status: string;
+}
 
 export default function ContactFormClient() {
   const [name, setName] = useState("");
@@ -8,15 +18,50 @@ export default function ContactFormClient() {
   const [srn, setSrn] = useState("");
   const [category, setCategory] = useState("Alumni Assist & Transcripts");
   const [message, setMessage] = useState("");
-  const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [ticket, setTicket] = useState<SubmittedTicket | null>(null);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !message.trim()) return;
-    setSubmitted(true);
+    setSubmitting(true);
+    setErrorMsg(null);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/cms/inquiries`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          full_name: name.trim(),
+          email: email.trim(),
+          srn: srn.trim() || null,
+          topic: category,
+          message: message.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const detail =
+          typeof data.detail === "string"
+            ? data.detail
+            : Array.isArray(data.detail) && data.detail[0]?.msg
+              ? String(data.detail[0].msg)
+              : res.status === 429
+                ? "Too many inquiries submitted recently. Please wait a few minutes before sending another."
+                : "Could not submit your inquiry. Please check your entries and try again.";
+        setErrorMsg(detail);
+        return;
+      }
+      setTicket(data as SubmittedTicket);
+    } catch {
+      setErrorMsg("Network error submitting inquiry. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  if (submitted) {
+  if (ticket) {
     return (
       <div
         className="card"
@@ -24,27 +69,42 @@ export default function ContactFormClient() {
           padding: "28px",
           background: "#fff7ed",
           border: "1px solid #fed7aa",
+          borderTop: "4px solid #e85d04",
         }}
       >
+        <div
+          style={{
+            display: "inline-block",
+            padding: "0.25rem 0.65rem",
+            borderRadius: "4px",
+            background: "#1e293b",
+            color: "#ffffff",
+            fontSize: "0.75rem",
+            fontWeight: 700,
+            letterSpacing: "0.04em",
+            marginBottom: "10px",
+          }}
+        >
+          TICKET REFERENCE: #INQ-{ticket.id}
+        </div>
         <h3 style={{ fontFamily: "var(--font-serif)", fontSize: "1.3rem", fontWeight: 700, color: "#1e293b", marginBottom: "8px" }}>
-          Inquiry Prepared for RUAA Secretariat
+          Inquiry Submitted Successfully
         </h3>
         <p style={{ color: "#475569", fontSize: "0.94rem", lineHeight: 1.6, marginBottom: "16px" }}>
-          Thank you, <strong>{name}</strong>. For immediate processing of <strong>{category}</strong> requests, please write to{" "}
-          <a href={`mailto:alumni@reva.edu.in?subject=${encodeURIComponent(`[${category}] ${name} (${srn || "Alumni"})`)}&body=${encodeURIComponent(message)}`} style={{ color: "#e85d04", fontWeight: 700 }}>
-            alumni@reva.edu.in
-          </a>{" "}
-          or call <strong>+91-90211 90211</strong>.
+          Thank you, <strong>{ticket.full_name}</strong>. Your <strong>{ticket.topic}</strong> request has been logged under reference{" "}
+          <strong>#INQ-{ticket.id}</strong>. The REVA University Alumni Office will review and respond to{" "}
+          <strong>{ticket.email}</strong>.
         </p>
         <button
           type="button"
           className="btn btn-primary"
           onClick={() => {
-            setSubmitted(false);
+            setTicket(null);
             setMessage("");
+            setErrorMsg(null);
           }}
         >
-          Send Another Inquiry
+          Submit Another Inquiry
         </button>
       </div>
     );
@@ -53,11 +113,28 @@ export default function ContactFormClient() {
   return (
     <form onSubmit={handleSubmit} className="card" style={{ padding: "28px", display: "grid", gap: "16px" }}>
       <h2 style={{ fontFamily: "var(--font-serif)", fontSize: "1.45rem", fontWeight: 700, color: "#1e293b" }}>
-        Alumni Helpdesk & Query Form
+        Alumni Helpdesk &amp; Query Form
       </h2>
       <p style={{ fontSize: "0.88rem", color: "#64748b", marginTop: "-8px" }}>
-        Reach the REVA University Alumni Office for transcripts, profile corrections, or event participation.
+        Reach the REVA University Alumni Office for transcripts, profile/SRN/DOB corrections, or event participation.
       </p>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          style={{
+            padding: "0.75rem 0.95rem",
+            borderRadius: "6px",
+            background: "#fee2e2",
+            border: "1px solid #dc2626",
+            color: "#991b1b",
+            fontSize: "0.86rem",
+            fontWeight: 600,
+          }}
+        >
+          {errorMsg}
+        </div>
+      )}
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "14px" }}>
         <div>
@@ -130,8 +207,8 @@ export default function ContactFormClient() {
       </div>
 
       <div>
-        <button type="submit" className="btn btn-accent">
-          Prepare Inquiry
+        <button type="submit" disabled={submitting} className="btn btn-accent">
+          {submitting ? "Submitting..." : "Submit Inquiry"}
         </button>
       </div>
     </form>

@@ -912,3 +912,52 @@ def test_jwt_lifetimes_and_security_configuration():
     assert hasattr(main.app.state, "limiter")
     assert "*" not in main.trusted_origins
     assert "https://rioweb-one.vercel.app" in main.trusted_origins
+
+
+def test_helpdesk_inquiry_lifecycle(db_session):
+    """Verify public inquiry submission and admin list/filter/patch/delete lifecycle."""
+    from starlette.requests import Request
+    from app.models import AdministrativeUser, HelpdeskInquiry
+    from app.schemas.cms import HelpdeskInquiryCreate, HelpdeskInquiryUpdate
+    from app.api.endpoints.cms import (
+        submit_helpdesk_inquiry,
+        list_helpdesk_inquiries_admin,
+        update_helpdesk_inquiry_admin,
+        delete_helpdesk_inquiry_admin,
+    )
+
+    mock_req = Request({"type": "http", "method": "POST", "path": "/api/cms/inquiries", "headers": [], "client": ("127.0.0.1", 12345)})
+    admin = db_session.query(AdministrativeUser).first()
+
+    created = submit_helpdesk_inquiry(
+        request=mock_req,
+        payload=HelpdeskInquiryCreate(
+            full_name="Ananya Sharma",
+            email="ananya@gmail.com",
+            srn="r22ea015",
+            topic="Profile Claim & OTP Support",
+            message="Please correct my DOB in university records to 2004-06-12.",
+        ),
+        db=db_session,
+    )
+    assert created.srn == "R22EA015"
+    assert created.status == "open"
+
+    listed_open = list_helpdesk_inquiries_admin(status_filter="open", db=db_session, admin=admin)
+    assert listed_open.open_count >= 1
+    assert any(item.id == created.id for item in listed_open.items)
+
+    resolved = update_helpdesk_inquiry_admin(
+        inquiry_id=created.id,
+        payload=HelpdeskInquiryUpdate(status="resolved", admin_notes="Updated DOB in registrar sheet."),
+        db=db_session,
+        admin=admin,
+    )
+    assert resolved.status == "resolved"
+    assert resolved.admin_notes == "Updated DOB in registrar sheet."
+
+    listed_after = list_helpdesk_inquiries_admin(status_filter="open", db=db_session, admin=admin)
+    assert all(item.id != created.id for item in listed_after.items)
+
+    delete_helpdesk_inquiry_admin(inquiry_id=created.id, db=db_session, admin=admin)
+    assert db_session.query(HelpdeskInquiry).filter(HelpdeskInquiry.id == created.id).first() is None
