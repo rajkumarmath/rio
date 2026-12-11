@@ -533,3 +533,53 @@ def test_brevo_otp_email_delivery_and_fallback(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "[OTP EMAIL FALLBACK]" in out
     assert "654321" in out
+
+
+def test_outlook_otp_selection_contact_gmail_and_avatar_visibility(db_session):
+    """Verify @gmail.com priority over @reva.edu.in/Outlook, contact_gmail gating, and null avatar visibility."""
+    from app.models import AlumniProfile
+    from app.schemas.alumni import AlumniPublicOut, AlumniAuthenticatedOut
+    from app.api.endpoints.auth import _select_otp_email
+    from app.services.profile_enrichment import parse_linkedin_text, sync_linkedin_to_profile
+
+    alumnus = AlumniProfile(
+        srn="R22EA088",
+        first_name="Asha",
+        last_name="Rao",
+        email="r22ea088@reva.edu.in",
+        reva_email="r22ea088@reva.edu.in",
+        personal_email="asharao.dev@gmail.com",
+        show_personal_email=False,
+        program="AIML",
+        section="A",
+        batch_year=2026,
+    )
+    db_session.add(alumnus)
+    db_session.commit()
+    db_session.refresh(alumnus)
+
+    # Prioritizes Gmail over REVA / Outlook
+    assert _select_otp_email(alumnus) == "asharao.dev@gmail.com"
+
+    # Public schema hides contact_gmail when show_personal_email is False, and returns avatar_url=None
+    pub_hidden = AlumniPublicOut.model_validate(alumnus).model_dump()
+    assert pub_hidden["contact_gmail"] is None
+    assert pub_hidden["avatar_url"] is None
+    assert "personal_email" not in pub_hidden
+
+    # When show_personal_email is True, public exposes contact_gmail (still not personal_email key)
+    alumnus.show_personal_email = True
+    alumnus.personal_email = None
+    parsed = parse_linkedin_text("Software Engineer at Capgemini | Python | Reach me at asha.work@gmail.com")
+    assert parsed["extracted_gmail"] == "asha.work@gmail.com"
+    sync_linkedin_to_profile(alumnus, {"linkedin_url": "https://www.linkedin.com/in/asha-rao", **parsed})
+    db_session.commit()
+    db_session.refresh(alumnus)
+
+    pub_shown = AlumniPublicOut.model_validate(alumnus).model_dump()
+    assert pub_shown["contact_gmail"] == "asha.work@gmail.com"
+    assert "personal_email" not in pub_shown
+
+    auth_shown = AlumniAuthenticatedOut.model_validate(alumnus).model_dump()
+    assert auth_shown["personal_email"] == "asha.work@gmail.com"
+    assert auth_shown["contact_gmail"] == "asha.work@gmail.com"

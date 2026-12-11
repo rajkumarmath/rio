@@ -127,15 +127,17 @@ export default async function MentorshipHubPage() {
                 >
                   <div>
                     <div className="flex items-start gap-md mb-sm">
-                      <Link href={`/alumni/${alumnus.id}`} style={{ flexShrink: 0 }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={avatar}
-                          alt={displayName}
-                          className="avatar-circle"
-                          style={{ width: "56px", height: "56px" }}
-                        />
-                      </Link>
+                      {avatar && (
+                        <Link href={`/alumni/${alumnus.id}`} style={{ flexShrink: 0 }}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={avatar}
+                            alt={displayName}
+                            className="avatar-circle"
+                            style={{ width: "56px", height: "56px" }}
+                          />
+                        </Link>
+                      )}
 
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <Link href={`/alumni/${alumnus.id}`}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -13,7 +13,9 @@ import {
 import {
   updateAlumniProfileAction,
   syncAlumniGitHubAction,
-  syncAlumniLinkedInAction,
+  fetchAlumniLinkedInAction,
+  uploadAlumniAvatarAction,
+  deleteAlumniAvatarAction,
 } from "@/app/actions";
 
 const PRESET_TOPICS = [
@@ -41,8 +43,11 @@ export default function EditProfileClient({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [syncingGithub, setSyncingGithub] = useState(false);
   const [syncingLinkedin, setSyncingLinkedin] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+  const [linkedinAuthwallMsg, setLinkedinAuthwallMsg] = useState<string | null>(null);
   const [linkedinOauthEnabled, setLinkedinOauthEnabled] = useState(false);
   const [profile, setProfile] = useState<Alumni | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +65,7 @@ export default function EditProfileClient({
   const [company, setCompany] = useState("");
   const [jobRole, setJobRole] = useState("");
   const [city, setCity] = useState("");
+  const [personalEmail, setPersonalEmail] = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [githubUrl, setGithubUrl] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
@@ -84,6 +90,7 @@ export default function EditProfileClient({
     setFirstName(data.first_name || "");
     setLastName(data.last_name || "");
     setCity(data.city || data.location || "");
+    setPersonalEmail(data.personal_email || "");
     setBio(data.bio || data.github_bio || "");
     setLinkedinUrl(data.linkedin_url || "");
     setGithubUrl(data.github_url || data.github_username || "");
@@ -135,11 +142,48 @@ export default function EditProfileClient({
   const previewAvatar = getAlumniAvatarUrl({
     avatar_url: avatarUrl,
     github_avatar_url: profile?.github_avatar_url,
-    github_username: profile?.github_username,
-    linkedin_url: linkedinUrl,
-    first_name: firstName,
-    last_name: lastName,
   });
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingPhoto(true);
+    setError(null);
+    setSuccessMessage(null);
+
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await uploadAlumniAvatarAction(parseInt(id, 10), fd);
+    setUploadingPhoto(false);
+
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    if (res.data) {
+      hydrateFromProfile(res.data as Alumni);
+      setSuccessMessage("Profile photo uploaded successfully.");
+      router.refresh();
+    }
+  };
+
+  const handlePhotoRemove = async () => {
+    setUploadingPhoto(true);
+    setError(null);
+    setSuccessMessage(null);
+    const res = await deleteAlumniAvatarAction(parseInt(id, 10));
+    setUploadingPhoto(false);
+
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    if (res.data) {
+      hydrateFromProfile(res.data as Alumni);
+      setSuccessMessage("Profile photo removed.");
+      router.refresh();
+    }
+  };
 
   const handleGitHubSync = async () => {
     if (!githubUrl.trim()) {
@@ -171,7 +215,7 @@ export default function EditProfileClient({
     }
   };
 
-  const handleLinkedInSync = async () => {
+  const handleLinkedInFetch = async () => {
     if (!linkedinUrl.trim()) {
       setSyncError("Enter your LinkedIn profile URL (https://www.linkedin.com/in/username).");
       return;
@@ -179,10 +223,11 @@ export default function EditProfileClient({
     setSyncingLinkedin(true);
     setSyncError(null);
     setSyncNotice(null);
+    setLinkedinAuthwallMsg(null);
 
-    const res = await syncAlumniLinkedInAction(parseInt(id, 10), {
+    const res = await fetchAlumniLinkedInAction(parseInt(id, 10), {
       linkedin_url: linkedinUrl.trim(),
-      profile_text_or_headline: linkedinSummaryInput.trim() || undefined,
+      fallback_text: linkedinSummaryInput.trim() || undefined,
       overwrite_existing: overwriteFromSync,
     });
     setSyncingLinkedin(false);
@@ -191,12 +236,20 @@ export default function EditProfileClient({
       setSyncError(res.error);
       return;
     }
-    if (res.data) {
-      const updated = res.data as Alumni;
+    if (res.status === "authwall_blocked") {
+      setLinkedinAuthwallMsg(
+        res.message ||
+          "LinkedIn blocked automated fetch. Paste your LinkedIn headline/About/Contact text below to auto-extract role, company, skills, and Gmail."
+      );
+      return;
+    }
+    if (res.profile) {
+      const updated = res.profile as Alumni;
       hydrateFromProfile(updated);
       const skillCount = (updated.linkedin_skills || []).length;
+      const gmailNote = res.extracted_gmail ? `, Gmail extracted: ${res.extracted_gmail}` : "";
       setSyncNotice(
-        `Synced LinkedIn URL${skillCount > 0 ? ` and extracted ${skillCount} skill tags` : ""}.`
+        `LinkedIn details synced${skillCount > 0 ? ` (${skillCount} skills extracted)` : ""}${gmailNote}.`
       );
       router.refresh();
     }
@@ -217,6 +270,7 @@ export default function EditProfileClient({
         title: jobRole,
         city,
         location: city,
+        personal_email: personalEmail.trim() || null,
         linkedin_url: linkedinUrl,
         github_url: githubUrl,
         avatar_url: avatarUrl,
@@ -380,41 +434,70 @@ export default function EditProfileClient({
             )}
           </div>
 
-          {/* LinkedIn Sync Box */}
+          {/* LinkedIn Sync & Gmail Extractor Box */}
           <div style={{ padding: "1.15rem", background: "#f8f9fa", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
-            <h3 style={{ fontSize: "1rem", color: "#1e293b", marginBottom: "0.35rem" }}>LinkedIn Profile Sync</h3>
+            <h3 style={{ fontSize: "1rem", color: "#1e293b", marginBottom: "0.35rem" }}>LinkedIn Data &amp; Gmail Extractor</h3>
             <p className="text-xs mb-sm" style={{ color: "#64748b" }}>
-              Save your LinkedIn URL and optionally paste your headline or About summary to extract skills &amp; role.
+              Fetch public role, company, and Gmail from your LinkedIn URL, or paste your LinkedIn headline/About text below.
             </p>
-            <input
-              type="url"
-              className="input-field mb-xs"
-              placeholder="https://www.linkedin.com/in/username"
-              value={linkedinUrl}
-              onChange={(e) => setLinkedinUrl(e.target.value)}
-            />
+            <div className="flex gap-xs mb-xs" style={{ flexWrap: "wrap" }}>
+              <input
+                type="url"
+                className="input-field"
+                style={{ flex: 1, minWidth: "180px" }}
+                placeholder="https://www.linkedin.com/in/username"
+                value={linkedinUrl}
+                onChange={(e) => setLinkedinUrl(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={handleLinkedInFetch}
+                disabled={syncingLinkedin}
+                className="btn btn-accent"
+                style={{ whiteSpace: "nowrap", padding: "0.55rem 0.9rem", fontSize: "0.84rem" }}
+              >
+                {syncingLinkedin ? "Fetching..." : "Fetch LinkedIn Data"}
+              </button>
+            </div>
+
+            {linkedinAuthwallMsg && (
+              <div
+                className="text-xs mb-xs"
+                style={{
+                  padding: "0.6rem 0.75rem",
+                  borderRadius: "6px",
+                  background: "#fff7ed",
+                  border: "1px solid #fed7aa",
+                  color: "#c2410c",
+                  fontWeight: 600,
+                }}
+              >
+                {linkedinAuthwallMsg}
+              </div>
+            )}
+
             <textarea
               rows={2}
               className="input-field mb-sm"
-              placeholder="Optional: Paste headline or About summary (e.g. ML Engineer at Walmart | Python, React)"
+              placeholder="Paste LinkedIn Headline / About / Contact info to extract role, skills, and @gmail.com..."
               value={linkedinSummaryInput}
               onChange={(e) => setLinkedinSummaryInput(e.target.value)}
             />
             <div className="flex gap-xs" style={{ flexWrap: "wrap" }}>
               <button
                 type="button"
-                onClick={handleLinkedInSync}
+                onClick={handleLinkedInFetch}
                 disabled={syncingLinkedin}
-                className="btn btn-accent"
-                style={{ flex: 1, padding: "0.6rem" }}
+                className="btn btn-primary"
+                style={{ flex: 1, padding: "0.55rem", fontSize: "0.84rem" }}
               >
-                {syncingLinkedin ? "Syncing..." : "Sync LinkedIn Details"}
+                {syncingLinkedin ? "Extracting..." : "Extract from URL / Text"}
               </button>
               {linkedinOauthEnabled && authToken && (
                 <a
                   href={`${API_BASE_URL}/api/auth/linkedin/connect?alumni_id=${encodeURIComponent(id)}&token=${encodeURIComponent(authToken)}`}
                   className="btn btn-outline"
-                  style={{ padding: "0.6rem 0.9rem", fontSize: "0.82rem" }}
+                  style={{ padding: "0.55rem 0.85rem", fontSize: "0.82rem" }}
                 >
                   Connect with LinkedIn
                 </a>
@@ -476,8 +559,9 @@ export default function EditProfileClient({
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-lg">
-          {/* Avatar + Institutional Read-Only Summary */}
+          {/* Avatar (only shown when real photo exists) + Explicit Photo Upload Controls */}
           <div
+            id="photo-upload"
             style={{
               background: "#f8f9fa",
               border: "1px solid #e5e7eb",
@@ -485,47 +569,88 @@ export default function EditProfileClient({
               padding: "1.25rem",
               display: "flex",
               alignItems: "center",
+              justifyContent: "space-between",
               gap: "1.25rem",
               flexWrap: "wrap",
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewAvatar}
-              alt="Profile Preview"
-              className="avatar-circle"
-              style={{ width: "84px", height: "84px", border: "3px solid #e85d04" }}
-              onError={(e) => {
-                (e.target as HTMLImageElement).src = `https://ui-avatars.com/api/?name=${encodeURIComponent(firstName + " " + lastName)}&background=e85d04&color=ffffff&bold=true`;
-              }}
-            />
+            <div className="flex items-center gap-md" style={{ flexWrap: "wrap" }}>
+              {previewAvatar && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={previewAvatar}
+                  alt={`${firstName} ${lastName}`}
+                  className="avatar-circle"
+                  style={{ width: "84px", height: "84px", border: "3px solid #e85d04" }}
+                />
+              )}
 
-            <div style={{ flex: 1, minWidth: "220px" }}>
-              <div style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1e293b" }}>
-                {firstName} {lastName}
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "1.1rem", color: "#1e293b" }}>
+                  {firstName} {lastName}
+                </div>
+                <div className="text-xs mt-xs" style={{ color: "#64748b" }}>
+                  {profile?.program || profile?.department?.name || "REVA University"}
+                  {profile?.section ? ` • Section ${profile.section}` : ""}
+                  {profile?.batch_year || profile?.batch?.year ? ` • Batch ${profile?.batch_year || profile?.batch?.year}` : ""}
+                </div>
+                <div className="flex gap-xs mt-sm" style={{ flexWrap: "wrap" }}>
+                  <span className="badge-claimed">Verified Owner</span>
+                  {openToMentor && (
+                    <span
+                      style={{
+                        padding: "0.2rem 0.6rem",
+                        borderRadius: "4px",
+                        background: "#e85d04",
+                        color: "#ffffff",
+                        fontSize: "0.72rem",
+                        fontWeight: 700,
+                      }}
+                    >
+                      Open to Mentor
+                    </span>
+                  )}
+                </div>
               </div>
-              <div className="text-xs mt-xs" style={{ color: "#64748b" }}>
-                {profile?.program || profile?.department?.name || "REVA University"}
-                {profile?.section ? ` • Section ${profile.section}` : ""}
-                {profile?.batch_year || profile?.batch?.year ? ` • Batch ${profile?.batch_year || profile?.batch?.year}` : ""}
-              </div>
-              <div className="flex gap-xs mt-sm" style={{ flexWrap: "wrap" }}>
-                <span className="badge-claimed">Verified Owner</span>
-                {openToMentor && (
-                  <span
-                    style={{
-                      padding: "0.2rem 0.6rem",
-                      borderRadius: "4px",
-                      background: "#e85d04",
-                      color: "#ffffff",
-                      fontSize: "0.72rem",
-                      fontWeight: 700,
-                    }}
-                  >
-                    Open to Mentor
-                  </span>
-                )}
-              </div>
+            </div>
+
+            <div className="flex items-center gap-xs" style={{ flexWrap: "wrap" }}>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                style={{ display: "none" }}
+                onChange={handlePhotoUpload}
+              />
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => photoInputRef.current?.click()}
+                className="btn btn-outline"
+                style={{ fontSize: "0.84rem" }}
+              >
+                {uploadingPhoto
+                  ? "Uploading..."
+                  : previewAvatar
+                    ? "Change Profile Photo"
+                    : "Add Profile Photo"}
+              </button>
+              {previewAvatar && (
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={handlePhotoRemove}
+                  className="btn btn-outline"
+                  style={{
+                    fontSize: "0.82rem",
+                    background: "#fee2e2",
+                    borderColor: "#fca5a5",
+                    color: "#991b1b",
+                  }}
+                >
+                  Remove Photo
+                </button>
+              )}
             </div>
           </div>
 
@@ -591,12 +716,37 @@ export default function EditProfileClient({
                 <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                   LinkedIn Profile URL
                 </label>
+                <div className="flex gap-xs">
+                  <input
+                    type="url"
+                    className="input-field"
+                    style={{ flex: 1 }}
+                    placeholder="https://www.linkedin.com/in/username"
+                    value={linkedinUrl}
+                    onChange={(e) => setLinkedinUrl(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleLinkedInFetch}
+                    disabled={syncingLinkedin}
+                    className="btn btn-outline"
+                    style={{ whiteSpace: "nowrap", fontSize: "0.82rem", padding: "0.5rem 0.85rem" }}
+                  >
+                    {syncingLinkedin ? "Fetching..." : "Fetch LinkedIn Data"}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
+                  Personal Gmail Address (For Connecting &amp; OTPs)
+                </label>
                 <input
-                  type="url"
+                  type="email"
                   className="input-field"
-                  placeholder="https://www.linkedin.com/in/username"
-                  value={linkedinUrl}
-                  onChange={(e) => setLinkedinUrl(e.target.value)}
+                  placeholder="yourname@gmail.com"
+                  value={personalEmail}
+                  onChange={(e) => setPersonalEmail(e.target.value)}
                 />
               </div>
 
@@ -740,7 +890,7 @@ export default function EditProfileClient({
                   onChange={(e) => setShowPersonalEmail(e.target.checked)}
                   style={{ width: "18px", height: "18px", accentColor: "#e85d04" }}
                 />
-                <span>Show Personal Email to authenticated REVA students/alumni only</span>
+                <span>Show Gmail on Public Profile (Allow Direct Gmail Connect)</span>
               </label>
 
               <label className="flex items-center gap-sm text-sm" style={{ cursor: "pointer", color: "#1e293b" }}>

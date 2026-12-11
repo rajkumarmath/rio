@@ -14,10 +14,12 @@ from app.models import (
     EducationHistory,
 )
 from app.schemas.admin_alumni import AlumniAdminPaginatedResponse, AlumniAdminResponse, AlumniCreateUpdate
+from app.schemas.alumni import LinkedInSyncRequest
 from app.api.deps import get_current_admin
 from app.services.profile_enrichment import (
     fetch_github_profile,
     sync_github_to_profile,
+    fetch_and_parse_linkedin,
     normalize_linkedin_url,
 )
 
@@ -132,6 +134,17 @@ async def preview_github_for_admin(
     admin: AdministrativeUser = Depends(get_current_admin),
 ):
     return await fetch_github_profile(github)
+
+
+@router.post("/fetch-linkedin-preview")
+async def fetch_linkedin_preview_for_admin(
+    payload: LinkedInSyncRequest,
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    return await fetch_and_parse_linkedin(
+        payload.linkedin_url,
+        payload.fallback_text or payload.profile_text_or_headline,
+    )
 
 
 @router.get("/{alumni_id}", response_model=AlumniAdminResponse)

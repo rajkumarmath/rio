@@ -28,6 +28,14 @@ export default function ForgotPasswordPage() {
   const stepTwoActive = Boolean(initState?.success && initState?.srn && !backToStep1);
   const resolvedSrn = initState?.srn || identifier;
 
+  const handleResendPersonalOtp = () => {
+    const fd = new FormData();
+    fd.set("srn_or_email", identifier || resolvedSrn);
+    fd.set("dob", dob);
+    fd.set("prefer_personal", "1");
+    initFormAction(fd);
+  };
+
   return (
     <div className="container py-lg" style={{ maxWidth: "660px", margin: "0 auto" }}>
       <div
@@ -164,9 +172,30 @@ export default function ForgotPasswordPage() {
                 Reset OTP dispatched for <strong>{resolvedSrn}</strong> to{" "}
                 <strong>{initState?.masked_email}</strong>.
               </div>
+              {initState?.can_switch_to_personal && (
+                <div className="mt-xs">
+                  <button
+                    type="button"
+                    onClick={handleResendPersonalOtp}
+                    disabled={isInitPending}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      padding: 0,
+                      color: "#c2410c",
+                      fontSize: "0.8rem",
+                      fontWeight: 700,
+                      textDecoration: "underline",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Didn&apos;t receive it? Send OTP to personal email instead
+                  </button>
+                </div>
+              )}
               {initState?.dev_hint && (
                 <div className="text-xs mt-xs" style={{ color: "#c2410c", fontWeight: 600 }}>
-                  Dev Mode: Check your backend terminal console for the 6-digit reset OTP.
+                  Dev Mode: Email provider not configured; check your backend terminal console for the 6-digit reset OTP.
                 </div>
               )}
             </div>

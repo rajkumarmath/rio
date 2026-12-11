@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAlumni, AlumniPaginatedResponse, getAlumniAvatarUrl } from "@/lib/api";
+import { getAlumni, AlumniPaginatedResponse, getAlumniAvatarUrl, buildGmailComposeUrl } from "@/lib/api";
 import { getActiveAuthToken } from "@/app/actions";
 import PaginationBar from "@/components/PaginationBar";
 import SearchForm from "./SearchForm";
@@ -157,6 +157,9 @@ export default async function AlumniDirectory({
                   const claimHref = alumnus.srn
                     ? `/claim-profile?srn=${encodeURIComponent(alumnus.srn)}`
                     : "/claim-profile";
+                  const gmailUrl = alumnus.contact_gmail
+                    ? buildGmailComposeUrl(alumnus.contact_gmail, displayName)
+                    : null;
 
                   return (
                     <div
@@ -183,23 +186,25 @@ export default async function AlumniDirectory({
 
                       <div style={{ padding: "1.25rem", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.9rem" }}>
                         <div>
-                          {/* Header: Avatar + Name + SRN Pill + Program/Section/Batch */}
+                          {/* Header: Avatar (only when real photo added) + Name + SRN Pill + Program/Section/Batch */}
                           <div className="flex items-start gap-sm">
-                            <Link href={`/alumni/${alumnus.id}`} style={{ flexShrink: 0, position: "relative" }}>
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={avatarUrl}
-                                alt={displayName}
-                                className="avatar-circle"
-                                style={{
-                                  width: "56px",
-                                  height: "56px",
-                                  border: alumnus.is_claimed
-                                    ? "2.5px solid #1e293b"
-                                    : "2.5px solid #e85d04",
-                                }}
-                              />
-                            </Link>
+                            {avatarUrl && (
+                              <Link href={`/alumni/${alumnus.id}`} style={{ flexShrink: 0, position: "relative" }}>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={avatarUrl}
+                                  alt={displayName}
+                                  className="avatar-circle"
+                                  style={{
+                                    width: "56px",
+                                    height: "56px",
+                                    border: alumnus.is_claimed
+                                      ? "2.5px solid #1e293b"
+                                      : "2.5px solid #e85d04",
+                                  }}
+                                />
+                              </Link>
+                            )}
 
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div className="flex justify-between items-start gap-xs" style={{ flexWrap: "wrap" }}>
@@ -454,7 +459,30 @@ export default async function AlumniDirectory({
                             )}
                           </div>
 
-                          <div className="flex items-center gap-xs">
+                          <div className="flex items-center gap-xs" style={{ flexWrap: "wrap" }}>
+                            {gmailUrl && (
+                              <a
+                                href={gmailUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs font-semibold"
+                                style={{
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "4px",
+                                  padding: "0.35rem 0.65rem",
+                                  borderRadius: "6px",
+                                  background: "#1e293b",
+                                  color: "#ffffff",
+                                }}
+                              >
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                                </svg>
+                                <span>Connect via Gmail</span>
+                              </a>
+                            )}
                             {!alumnus.is_claimed && (
                               <Link
                                 href={claimHref}

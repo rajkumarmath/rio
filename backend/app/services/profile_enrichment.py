@@ -1,4 +1,5 @@
 import html
+import json
 import re
 from collections import Counter
 from datetime import datetime, timezone
@@ -13,6 +14,7 @@ from app.models import AlumniProfile
 
 GITHUB_USERNAME_RE = re.compile(r"^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,37}[a-zA-Z0-9])?$")
 LINKEDIN_SLUG_RE = re.compile(r"linkedin\.com/in/([a-zA-Z0-9_.-]+)", re.IGNORECASE)
+GMAIL_RE = re.compile(r"[a-zA-Z0-9._%+-]+@gmail\.com", re.IGNORECASE)
 
 CURATED_SKILLS = [
     "Python",
@@ -265,6 +267,8 @@ def parse_linkedin_text(text: str) -> Dict[str, Any]:
 
     skills = extract_linkedin_keywords(cleaned)
     summary = cleaned[:2500] if len(lines) > 1 or len(cleaned) > 120 else None
+    gmail_matches = GMAIL_RE.findall(cleaned)
+    extracted_gmail = gmail_matches[0].lower() if gmail_matches else None
 
     return {
         "linkedin_headline": first_line,
@@ -272,7 +276,57 @@ def parse_linkedin_text(text: str) -> Dict[str, Any]:
         "job_role": job_role,
         "linkedin_skills": skills,
         "linkedin_experience_summary": summary,
+        "extracted_gmail": extracted_gmail,
     }
+
+
+def _extract_json_ld_person(page_html: str) -> Dict[str, Any]:
+    """Parse schema.org Person JSON-LD blocks if embedded on public LinkedIn page."""
+    result: Dict[str, Any] = {}
+    scripts = re.findall(
+        r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
+        page_html,
+        re.IGNORECASE | re.DOTALL,
+    )
+    for raw_json in scripts:
+        try:
+            data = json.loads(raw_json.strip())
+        except Exception:
+            continue
+        nodes = data if isinstance(data, list) else (data.get("@graph", [data]) if isinstance(data, dict) else [])
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            node_type = node.get("@type")
+            is_person = node_type == "Person" or (isinstance(node_type, list) and "Person" in node_type)
+            if not is_person:
+                continue
+            if isinstance(node.get("name"), str):
+                result["name"] = node["name"].strip()
+            if isinstance(node.get("jobTitle"), str):
+                result["job_role"] = node["jobTitle"].strip()
+            elif isinstance(node.get("jobTitle"), list) and node["jobTitle"]:
+                result["job_role"] = str(node["jobTitle"][0]).strip()
+            works_for = node.get("worksFor")
+            if isinstance(works_for, list) and works_for and isinstance(works_for[0], dict):
+                if isinstance(works_for[0].get("name"), str):
+                    result["company"] = works_for[0]["name"].strip()
+            elif isinstance(works_for, dict) and isinstance(works_for.get("name"), str):
+                result["company"] = works_for["name"].strip()
+            addr = node.get("address")
+            if isinstance(addr, dict):
+                loc = addr.get("addressLocality") or addr.get("addressRegion")
+                if isinstance(loc, str) and loc.strip():
+                    result["city"] = loc.strip()
+            img = node.get("image")
+            if isinstance(img, dict) and isinstance(img.get("contentUrl"), str):
+                result["avatar_url"] = img["contentUrl"].strip()
+            elif isinstance(img, str) and img.strip():
+                result["avatar_url"] = img.strip()
+            if isinstance(node.get("description"), str):
+                result["bio"] = node["description"].strip()
+            break
+    return result
 
 
 async def fetch_and_parse_linkedin(
@@ -280,62 +334,161 @@ async def fetch_and_parse_linkedin(
     profile_text_or_headline: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Validate & normalize LinkedIn URL, safely inspect OpenGraph metadata if reachable
-    (ignoring LinkedIn 999/403 anti-bot walls), and merge pasted headline/summary text.
+    Validate & normalize LinkedIn URL, attempt Proxycurl or public OpenGraph + JSON-LD extraction,
+    detect LinkedIn HTTP 999/403 authwall gracefully, and extract role, company, skills, and @gmail.com.
     """
     normalized_url = normalize_linkedin_url(linkedin_url)
+    fallback_clean = (profile_text_or_headline or "").strip()
 
+    extracted_name: Optional[str] = None
+    extracted_city: Optional[str] = None
+    extracted_avatar: Optional[str] = None
+    extracted_bio: Optional[str] = None
+    extracted_role: Optional[str] = None
+    extracted_company: Optional[str] = None
+    extracted_headline: Optional[str] = None
+    extracted_skills: List[str] = []
+    authwall_blocked = False
+
+    # 1. Optional Proxycurl API if configured
+    if settings.PROXYCURL_API_KEY and settings.PROXYCURL_API_KEY.strip():
+        try:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                pc_res = await client.get(
+                    "https://nubela.co/proxycurl/api/v2/linkedin",
+                    params={"url": normalized_url, "use_cache": "if-present"},
+                    headers={"Authorization": f"Bearer {settings.PROXYCURL_API_KEY.strip()}"},
+                )
+                if pc_res.status_code == 200:
+                    pc = pc_res.json()
+                    extracted_name = pc.get("full_name") or None
+                    extracted_headline = pc.get("headline") or None
+                    extracted_bio = pc.get("summary") or None
+                    extracted_city = pc.get("city") or None
+                    extracted_avatar = pc.get("profile_pic_url") or None
+                    exps = pc.get("experiences") or []
+                    if exps and isinstance(exps[0], dict):
+                        extracted_company = exps[0].get("company") or None
+                        extracted_role = exps[0].get("title") or pc.get("occupation") or None
+                    if isinstance(pc.get("skills"), list):
+                        extracted_skills = [str(s).strip() for s in pc["skills"] if str(s).strip()][:10]
+        except httpx.HTTPError:
+            pass
+
+    # 2. Direct public OpenGraph + JSON-LD fetch if Proxycurl didn't populate
     og_title: Optional[str] = None
     og_desc: Optional[str] = None
+    if not (extracted_headline or extracted_bio):
+        try:
+            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+                resp = await client.get(
+                    normalized_url,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (compatible; REVA-AlumniSphere/2.0)",
+                        "Accept-Language": "en-US,en;q=0.9",
+                    },
+                )
+                if resp.status_code in (403, 429, 999):
+                    authwall_blocked = True
+                elif resp.status_code == 200 and resp.text:
+                    lower_html = resp.text.lower()
+                    if "authwall" in str(resp.url).lower() or ("sign in" in lower_html and "linkedin" in lower_html and "og:description" not in lower_html):
+                        authwall_blocked = True
+                    else:
+                        ld = _extract_json_ld_person(resp.text)
+                        extracted_name = extracted_name or ld.get("name")
+                        extracted_role = extracted_role or ld.get("job_role")
+                        extracted_company = extracted_company or ld.get("company")
+                        extracted_city = extracted_city or ld.get("city")
+                        extracted_avatar = extracted_avatar or ld.get("avatar_url")
+                        extracted_bio = extracted_bio or ld.get("bio")
 
-    try:
-        async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
-            resp = await client.get(
-                normalized_url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (compatible; REVA-AlumniSphere/2.0)",
-                    "Accept-Language": "en-US,en;q=0.9",
-                },
-            )
-            if resp.status_code == 200 and resp.text:
-                title_m = re.search(
-                    r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
-                    resp.text,
-                    re.IGNORECASE,
-                )
-                desc_m = re.search(
-                    r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)["\']',
-                    resp.text,
-                    re.IGNORECASE,
-                )
-                if title_m:
-                    candidate = html.unescape(title_m.group(1)).strip()
-                    if "sign in" not in candidate.lower() and "linkedin" != candidate.lower():
-                        og_title = candidate
-                if desc_m:
-                    candidate_desc = html.unescape(desc_m.group(1)).strip()
-                    if "sign in" not in candidate_desc.lower() and "join now" not in candidate_desc.lower():
-                        og_desc = candidate_desc
-    except httpx.HTTPError:
-        pass
+                        title_m = re.search(
+                            r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']',
+                            resp.text,
+                            re.IGNORECASE,
+                        )
+                        desc_m = re.search(
+                            r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)["\']',
+                            resp.text,
+                            re.IGNORECASE,
+                        )
+                        img_m = re.search(
+                            r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
+                            resp.text,
+                            re.IGNORECASE,
+                        )
+                        if title_m:
+                            candidate = html.unescape(title_m.group(1)).strip()
+                            if "sign in" not in candidate.lower() and candidate.lower() != "linkedin":
+                                og_title = candidate
+                        if desc_m:
+                            candidate_desc = html.unescape(desc_m.group(1)).strip()
+                            if "sign in" not in candidate_desc.lower() and "join now" not in candidate_desc.lower():
+                                og_desc = candidate_desc
+                        if img_m and not extracted_avatar:
+                            img_cand = html.unescape(img_m.group(1)).strip()
+                            if "static.licdn.com" in img_cand or "media.licdn.com" in img_cand:
+                                if "ghost" not in img_cand.lower() and "default" not in img_cand.lower():
+                                    extracted_avatar = img_cand
+                else:
+                    authwall_blocked = True
+        except httpx.HTTPError:
+            authwall_blocked = True
 
     combined_parts = []
-    if profile_text_or_headline and profile_text_or_headline.strip():
-        combined_parts.append(profile_text_or_headline.strip())
-    elif og_title or og_desc:
-        if og_title:
-            # og:title is often "Name - Role - Company | LinkedIn"
+    if fallback_clean:
+        combined_parts.append(fallback_clean)
+    else:
+        if extracted_headline:
+            combined_parts.append(extracted_headline)
+        elif og_title:
             stripped_title = re.sub(r"\s*\|\s*LinkedIn\s*$", "", og_title, flags=re.IGNORECASE).strip()
             parts = [p.strip() for p in stripped_title.split(" - ") if p.strip()]
+            if parts and not extracted_name:
+                extracted_name = parts[0]
             if len(parts) >= 2:
                 combined_parts.append(" at ".join(parts[1:3]))
-        if og_desc:
+        if extracted_bio:
+            combined_parts.append(extracted_bio)
+        elif og_desc:
             combined_parts.append(og_desc)
 
-    parsed = parse_linkedin_text("\n".join(combined_parts))
+    combined_text = "\n".join(combined_parts)
+    parsed = parse_linkedin_text(combined_text)
+
+    if authwall_blocked and not fallback_clean and not (extracted_headline or og_title or extracted_bio):
+        return {
+            "status": "authwall_blocked",
+            "message": "LinkedIn blocked automated fetch. Paste your LinkedIn headline/About/Contact text below to auto-extract role, company, skills, and Gmail, or add your Gmail manually.",
+            "linkedin_url": normalized_url,
+            "extracted_gmail": None,
+            "linkedin_headline": None,
+            "company": None,
+            "job_role": None,
+            "linkedin_skills": [],
+            "linkedin_experience_summary": None,
+        }
+
+    merged_skills = extracted_skills or parsed["linkedin_skills"]
+    gmail_scan_pool = "\n".join(x for x in [combined_text, extracted_bio or "", og_desc or ""] if x)
+    gmail_hits = GMAIL_RE.findall(gmail_scan_pool)
+    extracted_gmail = gmail_hits[0].lower() if gmail_hits else parsed.get("extracted_gmail")
+
     return {
+        "status": "ok",
+        "message": "LinkedIn profile details extracted successfully.",
         "linkedin_url": normalized_url,
-        **parsed,
+        "name": extracted_name,
+        "city": extracted_city,
+        "avatar_url": extracted_avatar,
+        "bio": extracted_bio or og_desc,
+        "linkedin_headline": extracted_headline or parsed.get("linkedin_headline"),
+        "company": extracted_company or parsed.get("company"),
+        "job_role": extracted_role or parsed.get("job_role"),
+        "linkedin_skills": merged_skills,
+        "linkedin_experience_summary": parsed.get("linkedin_experience_summary") or extracted_bio,
+        "extracted_gmail": extracted_gmail,
     }
 
 
@@ -355,10 +508,21 @@ def sync_linkedin_to_profile(
         profile.linkedin_experience_summary = linkedin_data["linkedin_experience_summary"]
         if overwrite_existing or not profile.bio:
             profile.bio = linkedin_data["linkedin_experience_summary"][:1000]
+    elif linkedin_data.get("bio") and (overwrite_existing or not profile.bio):
+        profile.bio = linkedin_data["bio"][:1000]
 
     if linkedin_data.get("job_role") and (overwrite_existing or not profile.job_role):
         profile.job_role = linkedin_data["job_role"]
     if linkedin_data.get("company") and (overwrite_existing or not profile.company):
         profile.company = linkedin_data["company"]
+    if linkedin_data.get("city") and (overwrite_existing or not profile.city):
+        profile.city = linkedin_data["city"]
+        profile.location = linkedin_data["city"]
+    if linkedin_data.get("avatar_url") and (overwrite_existing or not profile.avatar_url):
+        profile.avatar_url = linkedin_data["avatar_url"]
+    if linkedin_data.get("name") and (overwrite_existing or not (profile.name or "").strip()):
+        profile.name = linkedin_data["name"]
+    if linkedin_data.get("extracted_gmail") and (overwrite_existing or not profile.personal_email):
+        profile.personal_email = linkedin_data["extracted_gmail"]
 
     return profile

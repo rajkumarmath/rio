@@ -12,6 +12,7 @@ export interface ActionState {
   data?: unknown;
   success?: boolean;
   masked_email?: string;
+  can_switch_to_personal?: boolean;
   dev_hint?: boolean;
   message?: string;
   srn?: string;
@@ -84,6 +85,7 @@ export async function initiateClaimAction(
 
   const srn = ((formData.get("srn") as string) || "").trim().toUpperCase();
   const dob = ((formData.get("dob") as string) || "").trim();
+  const preferPersonal = formData.get("prefer_personal") === "1";
 
   if (!srn || !dob) {
     return { error: "Both SRN and Date of Birth are required." };
@@ -93,7 +95,7 @@ export async function initiateClaimAction(
     const res = await fetch(`${API_BASE_URL}/api/auth/claim/initiate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ srn, dob }),
+      body: JSON.stringify({ srn, dob, prefer_personal: preferPersonal }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -103,6 +105,7 @@ export async function initiateClaimAction(
       success: true,
       srn,
       masked_email: data.masked_email,
+      can_switch_to_personal: Boolean(data.can_switch_to_personal),
       dev_hint: Boolean(data.dev_hint),
       message: data.message,
     };
@@ -162,6 +165,19 @@ export async function verifyClaimAction(
         maxAge: 60 * 60 * 24 * 7,
       }
     );
+
+    const avatarEntry = formData.get("avatar_file");
+    if (avatarEntry instanceof File && avatarEntry.size > 0 && data.alumni_id && data.access_token) {
+      const uploadForm = new FormData();
+      uploadForm.append("file", avatarEntry);
+      await fetch(`${API_BASE_URL}/api/alumni/${data.alumni_id}/avatar`, {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${data.access_token}`,
+        },
+        body: uploadForm,
+      }).catch(() => null);
+    }
 
     targetUrl = `/alumni/${data.alumni_id}/edit?claimed=1`;
   } catch (err: unknown) {
@@ -240,6 +256,7 @@ export async function initiateForgotPasswordAction(
 
   const srn_or_email = ((formData.get("srn_or_email") as string) || "").trim();
   const dob = ((formData.get("dob") as string) || "").trim();
+  const preferPersonal = formData.get("prefer_personal") === "1";
 
   if (!srn_or_email || !dob) {
     return { error: "SRN or registered email and Date of Birth are required." };
@@ -249,7 +266,7 @@ export async function initiateForgotPasswordAction(
     const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password/initiate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ srn_or_email, dob }),
+      body: JSON.stringify({ srn_or_email, dob, prefer_personal: preferPersonal }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -259,6 +276,7 @@ export async function initiateForgotPasswordAction(
       success: true,
       srn: data.srn || srn_or_email,
       masked_email: data.masked_email,
+      can_switch_to_personal: Boolean(data.can_switch_to_personal),
       dev_hint: Boolean(data.dev_hint),
       message: data.message,
     };
@@ -504,6 +522,121 @@ export async function previewGitHubAdminAction(
     return { data };
   } catch {
     return { error: "Network error fetching GitHub preview." };
+  }
+}
+
+export async function uploadAlumniAvatarAction(
+  alumniId: number,
+  formData: FormData
+): Promise<{ success?: boolean; data?: unknown; error?: string }> {
+  const token = await _resolveOwnerOrAdminToken(alumniId);
+  if (!token) {
+    return { error: "Unauthorized: Sign in to upload a profile photo." };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/alumni/${alumniId}/avatar`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${token}` },
+      body: formData,
+    });
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: resData.detail || "Failed to upload profile photo." };
+    }
+    return { success: true, data: resData };
+  } catch {
+    return { error: "Network error uploading profile photo." };
+  }
+}
+
+export async function deleteAlumniAvatarAction(
+  alumniId: number
+): Promise<{ success?: boolean; data?: unknown; error?: string }> {
+  const token = await _resolveOwnerOrAdminToken(alumniId);
+  if (!token) {
+    return { error: "Unauthorized" };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/alumni/${alumniId}/avatar`, {
+      method: "DELETE",
+      headers: { "Authorization": `Bearer ${token}` },
+    });
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: resData.detail || "Failed to remove profile photo." };
+    }
+    return { success: true, data: resData };
+  } catch {
+    return { error: "Network error removing profile photo." };
+  }
+}
+
+export async function fetchAlumniLinkedInAction(
+  alumniId: number,
+  payload: { linkedin_url: string; fallback_text?: string; overwrite_existing?: boolean }
+): Promise<{
+  status?: string;
+  message?: string;
+  linkedin_url?: string;
+  extracted_gmail?: string | null;
+  profile?: unknown;
+  error?: string;
+}> {
+  const token = await _resolveOwnerOrAdminToken(alumniId);
+  if (!token) {
+    return { error: "Unauthorized: Sign in to fetch LinkedIn details." };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/alumni/${alumniId}/fetch-linkedin`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        linkedin_url: payload.linkedin_url,
+        fallback_text: payload.fallback_text || null,
+        overwrite_existing: Boolean(payload.overwrite_existing),
+      }),
+    });
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: resData.detail || "Failed to fetch LinkedIn profile data." };
+    }
+    return resData;
+  } catch {
+    return { error: "Network error while fetching LinkedIn details." };
+  }
+}
+
+export async function fetchLinkedInPreviewAdminAction(payload: {
+  linkedin_url: string;
+  fallback_text?: string;
+}): Promise<{ data?: Record<string, unknown>; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/admin/alumni/fetch-linkedin-preview`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        linkedin_url: payload.linkedin_url,
+        fallback_text: payload.fallback_text || null,
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to fetch LinkedIn data." };
+    return { data };
+  } catch {
+    return { error: "Network error fetching LinkedIn preview." };
   }
 }
 

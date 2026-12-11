@@ -3,7 +3,7 @@
 import { useState, useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Alumni } from "@/lib/api";
-import { previewGitHubAdminAction } from "@/app/actions";
+import { previewGitHubAdminAction, fetchLinkedInPreviewAdminAction } from "@/app/actions";
 
 interface AdminAlumniActionState {
   error?: string;
@@ -68,6 +68,11 @@ export default function AdminAlumniForm({
   const [githubPreview, setGithubPreview] = useState<GitHubPreview | null>(null);
   const [githubError, setGithubError] = useState<string | null>(null);
 
+  const [fetchingLinkedin, setFetchingLinkedin] = useState(false);
+  const [linkedinFallback, setLinkedinFallback] = useState("");
+  const [linkedinNotice, setLinkedinNotice] = useState<string | null>(null);
+  const [linkedinError, setLinkedinError] = useState<string | null>(null);
+
   useEffect(() => {
     if (state?.data) {
       router.push("/admin/alumni");
@@ -96,6 +101,55 @@ export default function AdminAlumniForm({
     if (gh.company && !company) setCompany(gh.company);
     if (gh.city && !location) setLocation(gh.city);
     if (gh.github_bio && !bio) setBio(gh.github_bio);
+  };
+
+  const handleFetchLinkedinPreview = async () => {
+    if (!linkedinUrl.trim()) {
+      setLinkedinError("Enter a LinkedIn profile URL first.");
+      return;
+    }
+    setFetchingLinkedin(true);
+    setLinkedinError(null);
+    setLinkedinNotice(null);
+
+    const res = await fetchLinkedInPreviewAdminAction({
+      linkedin_url: linkedinUrl.trim(),
+      fallback_text: linkedinFallback.trim() || undefined,
+    });
+    setFetchingLinkedin(false);
+
+    if (res.error) {
+      setLinkedinError(res.error);
+      return;
+    }
+
+    const li = (res.data || {}) as {
+      status?: string;
+      message?: string;
+      linkedin_url?: string;
+      company?: string;
+      job_role?: string;
+      city?: string;
+      bio?: string;
+      extracted_gmail?: string;
+      linkedin_skills?: string[];
+    };
+
+    if (li.linkedin_url) setLinkedinUrl(li.linkedin_url);
+    if (li.status === "authwall_blocked") {
+      setLinkedinNotice(
+        li.message ||
+          "LinkedIn blocked automated fetch. Paste LinkedIn headline/About/Contact text below to extract role, company, skills, and Gmail."
+      );
+      return;
+    }
+    if (li.company && !company) setCompany(li.company);
+    if (li.job_role && !jobRole) setJobRole(li.job_role);
+    if (li.city && !location) setLocation(li.city);
+    if (li.bio && !bio) setBio(li.bio);
+    if (li.extracted_gmail && !personalEmail) setPersonalEmail(li.extracted_gmail);
+    const gmailMsg = li.extracted_gmail ? ` | Gmail: ${li.extracted_gmail}` : "";
+    setLinkedinNotice(`LinkedIn data extracted${gmailMsg}`);
   };
 
   return (
@@ -374,17 +428,46 @@ export default function AdminAlumniForm({
           )}
         </div>
 
-        <div>
+        <div style={{ padding: "1rem", background: "#f8f9fa", borderRadius: "8px", border: "1px solid #e5e7eb" }}>
           <label className="font-semibold text-sm mb-xs block">LinkedIn Profile URL</label>
-          <input
-            type="url"
-            name="linkedin_url"
+          <div className="flex gap-sm mb-xs" style={{ flexWrap: "wrap" }}>
+            <input
+              type="url"
+              name="linkedin_url"
+              className="input-field"
+              style={{ flex: 1, minWidth: "240px" }}
+              placeholder="https://www.linkedin.com/in/username"
+              value={linkedinUrl}
+              onChange={(e) => setLinkedinUrl(e.target.value)}
+              disabled={pending}
+            />
+            <button
+              type="button"
+              onClick={handleFetchLinkedinPreview}
+              disabled={fetchingLinkedin || pending}
+              className="btn btn-outline"
+            >
+              {fetchingLinkedin ? "Fetching..." : "Fetch LinkedIn Data"}
+            </button>
+          </div>
+          <textarea
+            rows={2}
             className="input-field"
-            placeholder="https://www.linkedin.com/in/username"
-            value={linkedinUrl}
-            onChange={(e) => setLinkedinUrl(e.target.value)}
+            placeholder="Optional: Paste LinkedIn headline/About/Contact text to auto-extract role, company, and @gmail.com"
+            value={linkedinFallback}
+            onChange={(e) => setLinkedinFallback(e.target.value)}
             disabled={pending}
           />
+          {linkedinError && (
+            <div className="text-xs mt-xs" style={{ color: "#991b1b", fontWeight: 600 }}>
+              {linkedinError}
+            </div>
+          )}
+          {linkedinNotice && (
+            <div className="text-xs mt-xs" style={{ color: "#c2410c", fontWeight: 600 }}>
+              {linkedinNotice}
+            </div>
+          )}
         </div>
 
         <div>

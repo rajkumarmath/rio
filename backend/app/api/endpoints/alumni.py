@@ -1,5 +1,7 @@
 import math
-from fastapi import APIRouter, Depends, Query, HTTPException, status
+import os
+import uuid
+from fastapi import APIRouter, Depends, Query, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, func
 from typing import Optional, Dict, Any
@@ -250,6 +252,8 @@ def _apply_profile_updates(profile: AlumniProfile, data: AlumniProfileUpdate, db
 
     if data.bio is not None:
         profile.bio = data.bio
+    if data.personal_email is not None:
+        profile.personal_email = data.personal_email.strip().lower() or None
     if data.linkedin_url is not None:
         profile.linkedin_url = data.linkedin_url
     if data.github_url is not None:
@@ -321,6 +325,80 @@ def update_alumni_profile(
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
+ALLOWED_AVATAR_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
+MAX_AVATAR_BYTES = 3 * 1024 * 1024
+
+
+def _delete_local_avatar_if_exists(avatar_url: Optional[str]) -> None:
+    if not avatar_url or not avatar_url.startswith("/uploads/avatars/"):
+        return
+    filename = os.path.basename(avatar_url)
+    target_path = os.path.join("uploads", "avatars", filename)
+    if os.path.isfile(target_path):
+        try:
+            os.remove(target_path)
+        except OSError:
+            pass
+
+
+@router.post("/{alumni_id}/avatar", response_model=AlumniPrivateSelfOut)
+async def upload_alumni_avatar(
+    alumni_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in ALLOWED_AVATAR_EXTENSIONS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported image format. Upload .jpg, .jpeg, .png, or .webp.",
+        )
+
+    contents = await file.read()
+    if not contents:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded image is empty.")
+    if len(contents) > MAX_AVATAR_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Profile photo exceeds 3 MB maximum limit.",
+        )
+
+    os.makedirs(os.path.join("uploads", "avatars"), exist_ok=True)
+    new_filename = f"alumni_{alumni_id}_{uuid.uuid4().hex[:10]}{ext}"
+    save_path = os.path.join("uploads", "avatars", new_filename)
+    with open(save_path, "wb") as f:
+        f.write(contents)
+
+    _delete_local_avatar_if_exists(profile.avatar_url)
+    profile.avatar_url = f"/uploads/avatars/{new_filename}"
+    db.commit()
+    db.refresh(profile)
+    return AlumniPrivateSelfOut.model_validate(profile)
+
+
+@router.delete("/{alumni_id}/avatar", response_model=AlumniPrivateSelfOut)
+def delete_alumni_avatar(
+    alumni_id: int,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    _delete_local_avatar_if_exists(profile.avatar_url)
+    profile.avatar_url = None
+    profile.github_avatar_url = None
+    db.commit()
+    db.refresh(profile)
+    return AlumniPrivateSelfOut.model_validate(profile)
+
+
 @router.post("/{alumni_id}/sync-github", response_model=AlumniPrivateSelfOut)
 async def sync_alumni_github_profile(
     alumni_id: int,
@@ -352,12 +430,50 @@ async def sync_alumni_linkedin_profile(
 
     linkedin_data = await fetch_and_parse_linkedin(
         payload.linkedin_url,
-        payload.profile_text_or_headline,
+        payload.fallback_text or payload.profile_text_or_headline,
     )
     sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
     db.commit()
     db.refresh(profile)
     return AlumniPrivateSelfOut.model_validate(profile)
+
+
+@router.post("/{alumni_id}/fetch-linkedin")
+async def fetch_alumni_linkedin_profile(
+    alumni_id: int,
+    payload: LinkedInSyncRequest,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    linkedin_data = await fetch_and_parse_linkedin(
+        payload.linkedin_url,
+        payload.fallback_text or payload.profile_text_or_headline,
+    )
+
+    if linkedin_data.get("status") == "authwall_blocked":
+        profile.linkedin_url = linkedin_data.get("linkedin_url") or profile.linkedin_url
+        db.commit()
+        return {
+            "status": "authwall_blocked",
+            "message": linkedin_data.get("message"),
+            "linkedin_url": linkedin_data.get("linkedin_url"),
+            "extracted_gmail": None,
+        }
+
+    sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
+    db.commit()
+    db.refresh(profile)
+    return {
+        "status": "ok",
+        "message": linkedin_data.get("message") or "LinkedIn data extracted successfully.",
+        "linkedin_url": profile.linkedin_url,
+        "extracted_gmail": linkedin_data.get("extracted_gmail"),
+        "profile": AlumniPrivateSelfOut.model_validate(profile).model_dump(),
+    }
 
 
 @router.post("/{alumni_id}/claim", response_model=AlumniPrivateSelfOut)
@@ -375,45 +491,6 @@ def claim_alumni_profile(
     if data:
         _apply_profile_updates(profile, data, db)
 
-    db.commit()
-    db.refresh(profile)
-    return AlumniPrivateSelfOut.model_validate(profile)
-
-
-@router.post("/{alumni_id}/sync-github", response_model=AlumniPrivateSelfOut)
-async def sync_alumni_github_profile(
-    alumni_id: int,
-    payload: GitHubSyncRequest,
-    db: Session = Depends(get_db),
-    auth_user: dict = Depends(verify_alumni_or_admin),
-):
-    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Alumni profile not found")
-
-    github_data = await fetch_github_profile(payload.github_url_or_username)
-    sync_github_to_profile(profile, github_data, overwrite_existing=payload.overwrite_existing)
-    db.commit()
-    db.refresh(profile)
-    return AlumniPrivateSelfOut.model_validate(profile)
-
-
-@router.post("/{alumni_id}/sync-linkedin", response_model=AlumniPrivateSelfOut)
-async def sync_alumni_linkedin_profile(
-    alumni_id: int,
-    payload: LinkedInSyncRequest,
-    db: Session = Depends(get_db),
-    auth_user: dict = Depends(verify_alumni_or_admin),
-):
-    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
-    if not profile:
-        raise HTTPException(status_code=404, detail="Alumni profile not found")
-
-    linkedin_data = await fetch_and_parse_linkedin(
-        payload.linkedin_url,
-        payload.profile_text_or_headline,
-    )
-    sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
     db.commit()
     db.refresh(profile)
     return AlumniPrivateSelfOut.model_validate(profile)

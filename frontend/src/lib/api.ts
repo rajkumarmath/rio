@@ -96,6 +96,7 @@ export interface Alumni {
   linkedin_skills?: string[];
   linkedin_experience_summary?: string | null;
   linkedin_last_synced_at?: string | null;
+  contact_gmail?: string | null;
 
   // Present only on authenticated / self / admin responses
   email?: string | null;
@@ -121,33 +122,29 @@ export interface Alumni {
   education_history: EducationRecord[];
 }
 
+export function resolveAvatarUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl || !rawUrl.trim()) return null;
+  const trimmed = rawUrl.trim();
+  if (trimmed.startsWith("/uploads/")) {
+    return `${API_BASE_URL}${trimmed}`;
+  }
+  return trimmed;
+}
+
 export function getAlumniAvatarUrl(alumnus: {
   avatar_url?: string | null;
   github_avatar_url?: string | null;
-  github_username?: string | null;
-  github_url?: string | null;
-  linkedin_url?: string | null;
-  name?: string | null;
-  first_name?: string;
-  last_name?: string;
-}): string {
-  if (alumnus.avatar_url && alumnus.avatar_url.trim()) {
-    return alumnus.avatar_url.trim();
-  }
-  if (alumnus.github_avatar_url && alumnus.github_avatar_url.trim()) {
-    return alumnus.github_avatar_url.trim();
-  }
-  const displayName = (alumnus.name || `${alumnus.first_name || ""} ${alumnus.last_name || ""}`).trim() || "Alumni";
-  if (alumnus.github_username) {
-    return `https://github.com/${alumnus.github_username.trim()}.png?size=200`;
-  }
-  if (alumnus.linkedin_url) {
-    const match = alumnus.linkedin_url.match(/linkedin\.com\/in\/([a-zA-Z0-9_-]+)/i);
-    if (match && match[1]) {
-      return `https://unavatar.io/linkedin/${match[1]}?fallback=https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=e85d04&color=ffffff&bold=true`;
-    }
-  }
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=e85d04&color=ffffff&bold=true`;
+}): string | null {
+  const explicit = resolveAvatarUrl(alumnus.avatar_url);
+  if (explicit) return explicit;
+  const gh = resolveAvatarUrl(alumnus.github_avatar_url);
+  if (gh) return gh;
+  return null;
+}
+
+export function buildGmailComposeUrl(email: string, alumniName: string): string {
+  const cleanName = alumniName.trim() || "Alumnus";
+  return `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(`Connecting via REVA AlumniSphere — ${cleanName}`)}&body=${encodeURIComponent(`Hi ${cleanName},\n\nI found your profile on REVA AlumniSphere and would love to connect with you.\n\nBest regards,`)}`;
 }
 
 export async function getLinkedInOAuthStatus(): Promise<{ oauth_configured: boolean }> {

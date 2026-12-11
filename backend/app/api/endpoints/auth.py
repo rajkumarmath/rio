@@ -25,6 +25,7 @@ router = APIRouter()
 class ClaimInitiateRequest(BaseModel):
     srn: str
     dob: Union[date, str]
+    prefer_personal: bool = False
 
 
 class ClaimVerifyRequest(BaseModel):
@@ -36,6 +37,7 @@ class ClaimVerifyRequest(BaseModel):
 class ForgotPasswordInitiateRequest(BaseModel):
     srn_or_email: str
     dob: Union[date, str]
+    prefer_personal: bool = False
 
 
 class ForgotPasswordResetRequest(BaseModel):
@@ -55,10 +57,45 @@ def _mask_email(email: str) -> str:
     return f"{masked_local}@{domain}"
 
 
+def _select_otp_email(alumnus: AlumniProfile, prefer_personal: bool = False) -> Optional[str]:
+    """
+    Prioritize @gmail.com over Microsoft 365 / Outlook (@reva.edu.in, @outlook.com, @hotmail.com)
+    so Brevo emails are not silently dropped by strict freemail-sender DMARC alignment.
+    """
+    personal = (alumnus.personal_email or "").strip()
+    reva = (alumnus.reva_email or "").strip()
+    primary = (alumnus.email or "").strip()
+    candidates = [c for c in (personal, reva, primary) if c]
+    if not candidates:
+        return None
+
+    if prefer_personal and personal:
+        return personal
+
+    for addr in candidates:
+        if addr.lower().endswith("@gmail.com"):
+            return addr
+
+    # Next prefer non-Microsoft/institutional personal email if available
+    outlook_domains = ("@reva.edu.in", "@outlook.com", "@hotmail.com", "@live.com")
+    for addr in candidates:
+        if not any(addr.lower().endswith(dom) for dom in outlook_domains):
+            return addr
+
+    return personal or reva or primary
+
+
 def _send_otp_email(to_email: str, srn: str, otp: str, purpose: str = "claim") -> bool:
     label = "Profile Claim" if purpose == "claim" else "Password Reset"
     subject = f"REVA AlumniSphere {label} Verification OTP"
     sender_email = settings.SMTP_FROM_EMAIL or settings.SMTP_USER or "noreply@reva-alumnisphere.edu"
+    text_body = (
+        f"Hello,\n\n"
+        f"Your 6-digit verification OTP for {label.lower()} on REVA AlumniSphere (SRN: {srn}) is:\n\n"
+        f"    {otp}\n\n"
+        f"This code expires in 10 minutes. If you did not request this, please ignore this email.\n\n"
+        f"REVA University Alumni Association (RUAA)"
+    )
 
     # 1. Prefer Brevo HTTPS REST API (port 443; compatible with Render free tier)
     if settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip():
@@ -83,9 +120,11 @@ def _send_otp_email(to_email: str, srn: str, otp: str, purpose: str = "claim") -
                 },
                 json={
                     "sender": {"name": "REVA AlumniSphere", "email": sender_email},
+                    "replyTo": {"email": sender_email, "name": "REVA AlumniSphere"},
                     "to": [{"email": to_email}],
                     "subject": subject,
                     "htmlContent": html_body,
+                    "textContent": text_body,
                 },
                 timeout=10.0,
             )
@@ -105,13 +144,7 @@ def _send_otp_email(to_email: str, srn: str, otp: str, purpose: str = "claim") -
     msg["Subject"] = subject
     msg["From"] = sender_email
     msg["To"] = to_email
-    msg.set_content(
-        f"Hello,\n\n"
-        f"Your 6-digit verification OTP for {label.lower()} on REVA AlumniSphere (SRN: {srn}) is:\n\n"
-        f"    {otp}\n\n"
-        f"This code expires in 10 minutes. If you did not request this, please ignore this email.\n\n"
-        f"REVA University Alumni Association (RUAA)"
-    )
+    msg.set_content(text_body)
 
     try:
         with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10) as server:
@@ -207,7 +240,7 @@ def initiate_alumni_claim(
             detail="SRN and Date of Birth do not match university records."
         )
 
-    target_email = alumnus.personal_email or alumnus.reva_email or alumnus.email
+    target_email = _select_otp_email(alumnus, prefer_personal=payload.prefer_personal)
     if not target_email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -225,6 +258,8 @@ def initiate_alumni_claim(
         or (settings.SMTP_HOST and settings.SMTP_HOST.strip())
     )
     masked = _mask_email(target_email)
+    personal_clean = (alumnus.personal_email or "").strip()
+    can_switch_to_personal = bool(personal_clean and personal_clean.lower() != target_email.lower())
 
     return {
         "message": (
@@ -233,6 +268,7 @@ def initiate_alumni_claim(
             else f"Verification OTP generated for {masked} (email provider not configured; inspect backend console in dev mode)."
         ),
         "masked_email": masked,
+        "can_switch_to_personal": can_switch_to_personal,
         "dev_hint": False if email_configured else not email_sent,
         "expires_in_minutes": 10,
     }
@@ -277,6 +313,8 @@ def verify_alumni_claim(
 
     alumnus.password_hash = get_password_hash(password)
     alumnus.is_claimed = True
+    if alumnus.personal_email and alumnus.personal_email.strip():
+        alumnus.show_personal_email = True
     alumnus.claim_otp_hash = None
     alumnus.claim_otp_expires_at = None
     db.commit()
@@ -335,7 +373,7 @@ def initiate_forgot_password(
             detail="SRN/email and Date of Birth do not match university records."
         )
 
-    target_email = alumnus.personal_email or alumnus.reva_email or alumnus.email
+    target_email = _select_otp_email(alumnus, prefer_personal=payload.prefer_personal)
     if not target_email:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -353,6 +391,8 @@ def initiate_forgot_password(
         or (settings.SMTP_HOST and settings.SMTP_HOST.strip())
     )
     masked = _mask_email(target_email)
+    personal_clean = (alumnus.personal_email or "").strip()
+    can_switch_to_personal = bool(personal_clean and personal_clean.lower() != target_email.lower())
 
     return {
         "message": (
@@ -361,6 +401,7 @@ def initiate_forgot_password(
             else f"Password reset OTP generated for {masked} (email provider not configured; inspect backend console in dev mode)."
         ),
         "masked_email": masked,
+        "can_switch_to_personal": can_switch_to_personal,
         "srn": alumnus.srn or target_email,
         "dev_hint": False if email_configured else not email_sent,
     }

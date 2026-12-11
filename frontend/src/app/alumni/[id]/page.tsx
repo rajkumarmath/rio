@@ -1,7 +1,8 @@
-import { getAlumniProfile, Alumni, getAlumniAvatarUrl } from "@/lib/api";
+import { getAlumniProfile, Alumni, getAlumniAvatarUrl, buildGmailComposeUrl } from "@/lib/api";
 import { getAlumniSession, getActiveAuthToken } from "@/app/actions";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import QuickAvatarButton from "./QuickAvatarButton";
 
 export const instant = false;
 
@@ -42,6 +43,9 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
   );
 
   const connectEmail = profile.reva_email || profile.personal_email || profile.email;
+  const gmailComposeUrl = profile.contact_gmail
+    ? buildGmailComposeUrl(profile.contact_gmail, displayName)
+    : null;
   const claimHref = profile.srn ? `/claim-profile?srn=${encodeURIComponent(profile.srn)}` : "/claim-profile";
 
   return (
@@ -64,15 +68,17 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
           className="flex justify-between items-center mb-lg"
           style={{ borderBottom: "1px solid #e5e7eb", paddingBottom: "1.5rem", flexWrap: "wrap", gap: "1.25rem" }}
         >
-          {/* Avatar & Identity */}
+          {/* Avatar (only rendered when photo exists) & Identity */}
           <div className="flex items-center gap-md" style={{ flexWrap: "wrap" }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={avatarUrl}
-              alt={displayName}
-              className="avatar-circle"
-              style={{ width: "92px", height: "92px", border: "3.5px solid #e85d04" }}
-            />
+            {avatarUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="avatar-circle"
+                style={{ width: "92px", height: "92px", border: "3.5px solid #e85d04" }}
+              />
+            )}
 
             <div>
               <div className="flex items-center gap-xs" style={{ flexWrap: "wrap" }}>
@@ -160,7 +166,23 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
 
           {/* Action Buttons */}
           <div className="flex items-center gap-sm" style={{ flexWrap: "wrap" }}>
-            {connectEmail && (
+            {gmailComposeUrl && (
+              <a
+                href={gmailComposeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-accent"
+                style={{ fontSize: "0.86rem", display: "inline-flex", alignItems: "center", gap: "6px" }}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                </svg>
+                <span>Connect via Gmail</span>
+              </a>
+            )}
+
+            {connectEmail && !gmailComposeUrl && (
               <a
                 href={`https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(connectEmail)}&su=${encodeURIComponent("REVA AlumniSphere Connection")}`}
                 target="_blank"
@@ -200,8 +222,12 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
               </Link>
             )}
 
+            {isClaimedAlumniOwner && !avatarUrl && (
+              <QuickAvatarButton alumniId={profile.id} />
+            )}
+
             {isClaimedAlumniOwner && (
-              <Link href={`/alumni/${profile.id}/edit`} className="btn btn-accent" style={{ fontSize: "0.88rem" }}>
+              <Link href={`/alumni/${profile.id}/edit`} className="btn btn-primary" style={{ fontSize: "0.88rem" }}>
                 Edit My Profile
               </Link>
             )}
