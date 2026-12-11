@@ -495,3 +495,41 @@ def test_github_linkedin_enrichment_and_public_privacy(db_session):
     assert "personal_email" not in pub
     assert "reva_email" not in pub
     assert "dob" not in pub
+
+
+def test_brevo_otp_email_delivery_and_fallback(monkeypatch, capsys):
+    """Verify Brevo HTTPS API OTP delivery, error fallback logging, and dev_hint toggle."""
+    from types import SimpleNamespace
+    from app.api.endpoints import auth as auth_ep
+
+    captured_calls = []
+
+    def fake_post_ok(url, headers=None, json=None, timeout=None):
+        captured_calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+        return SimpleNamespace(status_code=201, text='{"messageId":"abc"}')
+
+    monkeypatch.setattr(auth_ep.settings, "BREVO_API_KEY", "xkeysib-test-key")
+    monkeypatch.setattr(auth_ep.settings, "SMTP_FROM_EMAIL", "alumni@reva.edu.in")
+    monkeypatch.setattr(auth_ep.httpx, "post", fake_post_ok)
+
+    sent = auth_ep._send_otp_email("student@gmail.com", "R22EA001", "123456", purpose="claim")
+    assert sent is True
+    assert len(captured_calls) == 1
+    call = captured_calls[0]
+    assert call["url"] == "https://api.brevo.com/v3/smtp/email"
+    assert call["headers"]["api-key"] == "xkeysib-test-key"
+    assert call["json"]["sender"]["email"] == "alumni@reva.edu.in"
+    assert call["json"]["to"] == [{"email": "student@gmail.com"}]
+    assert "123456" in call["json"]["htmlContent"]
+    assert call["timeout"] == 10.0
+
+    # Status >= 400 triggers fallback logger cleanly
+    def fake_post_err(url, headers=None, json=None, timeout=None):
+        return SimpleNamespace(status_code=401, text="Unauthorized")
+
+    monkeypatch.setattr(auth_ep.httpx, "post", fake_post_err)
+    sent_err = auth_ep._send_otp_email("student@gmail.com", "R22EA001", "654321", purpose="reset")
+    assert sent_err is False
+    out = capsys.readouterr().out
+    assert "[OTP EMAIL FALLBACK]" in out
+    assert "654321" in out

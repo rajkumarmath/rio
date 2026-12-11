@@ -13,7 +13,8 @@ class Settings(BaseSettings):
     # CORS
     FRONTEND_URL: str = "http://localhost:3000"
 
-    # Optional SMTP Configuration for Claim OTP emails
+    # Optional Email Configuration (Brevo HTTPS API preferred on Render, SMTP fallback)
+    BREVO_API_KEY: Optional[str] = None
     SMTP_HOST: Optional[str] = None
     SMTP_PORT: int = 587
     SMTP_USER: Optional[str] = None

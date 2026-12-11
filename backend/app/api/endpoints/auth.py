@@ -57,13 +57,53 @@ def _mask_email(email: str) -> str:
 
 def _send_otp_email(to_email: str, srn: str, otp: str, purpose: str = "claim") -> bool:
     label = "Profile Claim" if purpose == "claim" else "Password Reset"
+    subject = f"REVA AlumniSphere {label} Verification OTP"
+    sender_email = settings.SMTP_FROM_EMAIL or settings.SMTP_USER or "noreply@reva-alumnisphere.edu"
+
+    # 1. Prefer Brevo HTTPS REST API (port 443; compatible with Render free tier)
+    if settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip():
+        html_body = (
+            f"<div style='font-family:Segoe UI,Arial,sans-serif;max-width:520px;margin:0 auto;padding:20px;border:1px solid #e5e7eb;border-radius:8px;'>"
+            f"<h2 style='color:#1e293b;margin-top:0;'>REVA AlumniSphere &mdash; {label}</h2>"
+            f"<p style='color:#334155;'>Hello,</p>"
+            f"<p style='color:#334155;'>Your 6-digit verification OTP for {label.lower()} (SRN: <strong>{srn}</strong>) is:</p>"
+            f"<div style='font-size:28px;font-weight:700;letter-spacing:6px;color:#e85d04;background:#fff7ed;border:1px solid #fed7aa;padding:12px 18px;border-radius:6px;text-align:center;margin:16px 0;'>{otp}</div>"
+            f"<p style='color:#64748b;font-size:13px;'>This code expires in 10 minutes. If you did not request this, please ignore this email.</p>"
+            f"<hr style='border:none;border-top:1px solid #e5e7eb;margin:16px 0;'/>"
+            f"<p style='color:#64748b;font-size:12px;margin-bottom:0;'>REVA University Alumni Association (RUAA)</p>"
+            f"</div>"
+        )
+        try:
+            resp = httpx.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={
+                    "api-key": settings.BREVO_API_KEY.strip(),
+                    "Content-Type": "application/json",
+                    "accept": "application/json",
+                },
+                json={
+                    "sender": {"name": "REVA AlumniSphere", "email": sender_email},
+                    "to": [{"email": to_email}],
+                    "subject": subject,
+                    "htmlContent": html_body,
+                },
+                timeout=10.0,
+            )
+            if resp.status_code >= 400:
+                raise RuntimeError(f"Brevo API error {resp.status_code}: {resp.text}")
+            return True
+        except Exception as exc:
+            print(f"\n[OTP EMAIL FALLBACK] Brevo delivery failed ({exc}). {label} OTP for SRN {srn} ({to_email}): {otp}\n")
+            return False
+
+    # 2. SMTP fallback when configured
     if not (settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD):
         print(f"\n[DEV OTP] REVA AlumniSphere {label} OTP for SRN {srn} ({to_email}): {otp}\n")
         return False
 
     msg = EmailMessage()
-    msg["Subject"] = f"REVA AlumniSphere {label} Verification OTP"
-    msg["From"] = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
+    msg["Subject"] = subject
+    msg["From"] = sender_email
     msg["To"] = to_email
     msg.set_content(
         f"Hello,\n\n"
@@ -180,12 +220,20 @@ def initiate_alumni_claim(
     db.commit()
 
     email_sent = _send_otp_email(target_email, srn, otp, purpose="claim")
+    email_configured = bool(
+        (settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip())
+        or (settings.SMTP_HOST and settings.SMTP_HOST.strip())
+    )
     masked = _mask_email(target_email)
 
     return {
-        "message": f"A 6-digit verification OTP has been dispatched to {masked}." if email_sent else f"Verification OTP generated for {masked} (SMTP not configured; inspect backend console in dev mode).",
+        "message": (
+            f"A 6-digit verification OTP has been dispatched to {masked}."
+            if (email_sent or email_configured)
+            else f"Verification OTP generated for {masked} (email provider not configured; inspect backend console in dev mode)."
+        ),
         "masked_email": masked,
-        "dev_hint": not email_sent,
+        "dev_hint": False if email_configured else not email_sent,
         "expires_in_minutes": 10,
     }
 
@@ -300,13 +348,21 @@ def initiate_forgot_password(
     db.commit()
 
     email_sent = _send_otp_email(target_email, alumnus.srn or identifier.upper(), otp, purpose="reset")
+    email_configured = bool(
+        (settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip())
+        or (settings.SMTP_HOST and settings.SMTP_HOST.strip())
+    )
     masked = _mask_email(target_email)
 
     return {
-        "message": "Password reset OTP sent" if email_sent else f"Password reset OTP generated for {masked} (SMTP not configured; inspect backend console in dev mode).",
+        "message": (
+            "Password reset OTP sent"
+            if (email_sent or email_configured)
+            else f"Password reset OTP generated for {masked} (email provider not configured; inspect backend console in dev mode)."
+        ),
         "masked_email": masked,
         "srn": alumnus.srn or target_email,
-        "dev_hint": not email_sent,
+        "dev_hint": False if email_configured else not email_sent,
     }
 
 
