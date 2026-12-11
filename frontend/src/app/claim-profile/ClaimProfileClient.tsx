@@ -2,9 +2,13 @@
 
 import { useState, useActionState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { initiateClaimAction, verifyClaimAction, ActionState } from "@/app/actions";
 
 export default function ClaimProfileClient() {
+  const searchParams = useSearchParams();
+  const initialSrn = (searchParams.get("srn") || "").trim().toUpperCase();
+
   const [initState, initFormAction, isInitPending] = useActionState<ActionState | null, FormData>(
     initiateClaimAction,
     null
@@ -14,7 +18,7 @@ export default function ClaimProfileClient() {
     null
   );
 
-  const [srn, setSrn] = useState("");
+  const [srn, setSrn] = useState(initialSrn);
   const [dob, setDob] = useState("");
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");

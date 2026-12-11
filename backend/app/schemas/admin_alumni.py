@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from typing import List, Optional
-from datetime import date
+from datetime import date, datetime
 from app.schemas.alumni import DepartmentPublic, GraduationBatchPublic, EmploymentHistoryPublic, EducationHistoryPublic
 
 
@@ -29,6 +29,17 @@ class AlumniCreateUpdate(BaseModel):
     linkedin_url: Optional[str] = None
     github_url: Optional[str] = None
     avatar_url: Optional[str] = None
+    github_username: Optional[str] = None
+    github_avatar_url: Optional[str] = None
+    github_bio: Optional[str] = None
+    github_repos_count: Optional[int] = None
+    github_followers: Optional[int] = None
+    github_top_languages: Optional[List[str]] = []
+    github_last_synced_at: Optional[datetime] = None
+    linkedin_headline: Optional[str] = None
+    linkedin_skills: Optional[List[str]] = []
+    linkedin_experience_summary: Optional[str] = None
+    linkedin_last_synced_at: Optional[datetime] = None
     is_claimed: Optional[bool] = False
     is_mentor: Optional[bool] = False
     open_to_mentor: Optional[bool] = False
@@ -66,6 +77,17 @@ class AlumniAdminResponse(BaseModel):
     linkedin_url: Optional[str] = None
     github_url: Optional[str] = None
     avatar_url: Optional[str] = None
+    github_username: Optional[str] = None
+    github_avatar_url: Optional[str] = None
+    github_bio: Optional[str] = None
+    github_repos_count: Optional[int] = None
+    github_followers: Optional[int] = None
+    github_top_languages: Optional[List[str]] = []
+    github_last_synced_at: Optional[datetime] = None
+    linkedin_headline: Optional[str] = None
+    linkedin_skills: Optional[List[str]] = []
+    linkedin_experience_summary: Optional[str] = None
+    linkedin_last_synced_at: Optional[datetime] = None
     is_claimed: bool = False
     is_mentor: bool = False
     open_to_mentor: bool = False

@@ -368,29 +368,32 @@ export async function getActiveAuthToken(): Promise<string | undefined> {
   return undefined;
 }
 
-export async function updateAlumniProfileAction(
-  alumniId: number,
-  data: Record<string, unknown>
-): Promise<{ success?: boolean; data?: unknown; error?: string }> {
+async function _resolveOwnerOrAdminToken(alumniId: number): Promise<string | null> {
   const cookieStore = await cookies();
   const alumniSessionCookie = cookieStore.get("alumni_session")?.value;
   const adminToken = cookieStore.get("admin_token")?.value;
 
-  let token: string | null = null;
-
   if (adminToken) {
-    token = adminToken;
-  } else if (alumniSessionCookie) {
+    return adminToken;
+  }
+  if (alumniSessionCookie) {
     try {
       const parsed = JSON.parse(alumniSessionCookie) as AlumniSessionData;
       if (Number(parsed.alumni_id) === Number(alumniId) && parsed.token) {
-        token = parsed.token;
+        return parsed.token;
       }
     } catch {
       // invalid cookie format
     }
   }
+  return null;
+}
 
+export async function updateAlumniProfileAction(
+  alumniId: number,
+  data: Record<string, unknown>
+): Promise<{ success?: boolean; data?: unknown; error?: string }> {
+  const token = await _resolveOwnerOrAdminToken(alumniId);
   if (!token) {
     return {
       error: "Unauthorized: Sign in with your verified alumni account or administrator credentials to update this profile.",
@@ -414,6 +417,93 @@ export async function updateAlumniProfileAction(
     return { success: true, data: resData };
   } catch {
     return { error: "Network error during profile update." };
+  }
+}
+
+export async function syncAlumniGitHubAction(
+  alumniId: number,
+  payload: { github_url_or_username: string; overwrite_existing?: boolean }
+): Promise<{ success?: boolean; data?: unknown; error?: string }> {
+  const token = await _resolveOwnerOrAdminToken(alumniId);
+  if (!token) {
+    return { error: "Unauthorized: Sign in to sync GitHub details." };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/alumni/${alumniId}/sync-github`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        github_url_or_username: payload.github_url_or_username,
+        overwrite_existing: Boolean(payload.overwrite_existing),
+      }),
+    });
+
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: resData.detail || "Failed to fetch GitHub profile." };
+    }
+    return { success: true, data: resData };
+  } catch {
+    return { error: "Network error while contacting GitHub sync service." };
+  }
+}
+
+export async function syncAlumniLinkedInAction(
+  alumniId: number,
+  payload: { linkedin_url: string; profile_text_or_headline?: string; overwrite_existing?: boolean }
+): Promise<{ success?: boolean; data?: unknown; error?: string }> {
+  const token = await _resolveOwnerOrAdminToken(alumniId);
+  if (!token) {
+    return { error: "Unauthorized: Sign in to sync LinkedIn details." };
+  }
+
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/alumni/${alumniId}/sync-linkedin`, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        linkedin_url: payload.linkedin_url,
+        profile_text_or_headline: payload.profile_text_or_headline || null,
+        overwrite_existing: Boolean(payload.overwrite_existing),
+      }),
+    });
+
+    const resData = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { error: resData.detail || "Failed to sync LinkedIn details." };
+    }
+    return { success: true, data: resData };
+  } catch {
+    return { error: "Network error while syncing LinkedIn details." };
+  }
+}
+
+export async function previewGitHubAdminAction(
+  githubInput: string
+): Promise<{ data?: Record<string, unknown>; error?: string }> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("admin_token")?.value;
+  if (!token) return { error: "Unauthorized" };
+
+  try {
+    const res = await fetch(
+      `${API_BASE_URL}/api/admin/alumni/preview-github?github=${encodeURIComponent(githubInput)}`,
+      {
+        headers: { "Authorization": `Bearer ${token}` },
+      }
+    );
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { error: data.detail || "Failed to fetch GitHub preview." };
+    return { data };
+  } catch {
+    return { error: "Network error fetching GitHub preview." };
   }
 }
 
@@ -549,6 +639,36 @@ export async function importExecuteAction(payload: {
 }
 
 
+function _buildAdminAlumniPayload(formData: FormData) {
+  const rawBatch = String(formData.get("batch_year") || "").trim();
+  const rawPkg = String(formData.get("package_lpa") || "").trim();
+  const rawDob = String(formData.get("dob") || "").trim();
+  const rawSrn = String(formData.get("srn") || "").trim().toUpperCase();
+
+  return {
+    srn: rawSrn || null,
+    first_name: String(formData.get("first_name") || "").trim(),
+    last_name: String(formData.get("last_name") || "").trim(),
+    email: String(formData.get("email") || "").trim(),
+    reva_email: String(formData.get("reva_email") || "").trim() || null,
+    personal_email: String(formData.get("personal_email") || "").trim() || null,
+    phone: String(formData.get("phone") || "").trim() || null,
+    contact_no: String(formData.get("phone") || "").trim() || null,
+    dob: rawDob || null,
+    location: String(formData.get("location") || "").trim() || null,
+    city: String(formData.get("location") || "").trim() || null,
+    program: String(formData.get("program") || "").trim() || null,
+    section: String(formData.get("section") || "").trim() || null,
+    batch_year: rawBatch ? parseInt(rawBatch, 10) : null,
+    company: String(formData.get("company") || "").trim() || null,
+    job_role: String(formData.get("job_role") || "").trim() || null,
+    package_lpa: rawPkg && !Number.isNaN(parseFloat(rawPkg)) ? parseFloat(rawPkg) : null,
+    bio: String(formData.get("bio") || "").trim() || null,
+    github_url: String(formData.get("github_url") || "").trim() || null,
+    linkedin_url: String(formData.get("linkedin_url") || "").trim() || null,
+  };
+}
+
 export async function createAlumniAction(formData: FormData) {
   const cookieStore = await cookies();
   const token = cookieStore.get("admin_token")?.value;
@@ -561,19 +681,7 @@ export async function createAlumniAction(formData: FormData) {
         "Authorization": `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        srn: formData.get("srn") || null,
-        first_name: formData.get("first_name"),
-        last_name: formData.get("last_name"),
-        email: formData.get("email"),
-        phone: formData.get("phone") || null,
-        location: formData.get("location") || null,
-        company: formData.get("company") || null,
-        program: formData.get("program") || null,
-        section: formData.get("section") || null,
-        bio: formData.get("bio") || null,
-        linkedin_url: formData.get("linkedin_url") || null,
-      }),
+      body: JSON.stringify(_buildAdminAlumniPayload(formData)),
     });
     const data = await res.json();
     if (!res.ok) return { error: data.detail || "Failed to create alumni" };
@@ -623,19 +731,7 @@ export async function editAlumniAction(id: number, formData: FormData) {
         "Authorization": `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        srn: formData.get("srn") || null,
-        first_name: formData.get("first_name"),
-        last_name: formData.get("last_name"),
-        email: formData.get("email"),
-        phone: formData.get("phone") || null,
-        location: formData.get("location") || null,
-        company: formData.get("company") || null,
-        program: formData.get("program") || null,
-        section: formData.get("section") || null,
-        bio: formData.get("bio") || null,
-        linkedin_url: formData.get("linkedin_url") || null,
-      }),
+      body: JSON.stringify(_buildAdminAlumniPayload(formData)),
     });
     const data = await res.json();
     if (!res.ok) return { error: data.detail || "Failed to update alumni" };

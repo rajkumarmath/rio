@@ -1,6 +1,6 @@
 from pydantic import BaseModel, model_validator
 from typing import List, Optional, Union
-from datetime import date
+from datetime import date, datetime
 
 
 class DepartmentPublic(BaseModel):
@@ -57,6 +57,17 @@ class AlumniPublicOut(BaseModel):
     github_url: Optional[str] = None
     avatar_url: Optional[str] = None
 
+    # Public GitHub & LinkedIn non-PII enrichment metadata
+    github_username: Optional[str] = None
+    github_avatar_url: Optional[str] = None
+    github_bio: Optional[str] = None
+    github_repos_count: Optional[int] = None
+    github_followers: Optional[int] = None
+    github_top_languages: Optional[List[str]] = []
+    linkedin_headline: Optional[str] = None
+    linkedin_skills: Optional[List[str]] = []
+    linkedin_experience_summary: Optional[str] = None
+
     is_claimed: bool = False
     is_mentor: bool = False
     open_to_mentor: bool = False
@@ -86,6 +97,10 @@ class AlumniPublicOut(BaseModel):
             self.city = self.location
         if self.mentorship_topics is None:
             self.mentorship_topics = []
+        if self.github_top_languages is None:
+            self.github_top_languages = []
+        if self.linkedin_skills is None:
+            self.linkedin_skills = []
         # Sync legacy is_mentor with open_to_mentor
         mentor_flag = bool(self.open_to_mentor or self.is_mentor)
         self.open_to_mentor = mentor_flag
@@ -144,6 +159,17 @@ class AlumniPrivateSelfOut(BaseModel):
     linkedin_url: Optional[str] = None
     github_url: Optional[str] = None
     avatar_url: Optional[str] = None
+    github_username: Optional[str] = None
+    github_avatar_url: Optional[str] = None
+    github_bio: Optional[str] = None
+    github_repos_count: Optional[int] = None
+    github_followers: Optional[int] = None
+    github_top_languages: Optional[List[str]] = []
+    github_last_synced_at: Optional[datetime] = None
+    linkedin_headline: Optional[str] = None
+    linkedin_skills: Optional[List[str]] = []
+    linkedin_experience_summary: Optional[str] = None
+    linkedin_last_synced_at: Optional[datetime] = None
 
     is_claimed: bool = False
     is_mentor: bool = False
@@ -168,6 +194,10 @@ class AlumniPrivateSelfOut(BaseModel):
             self.name = f"{self.first_name} {self.last_name}".strip()
         if self.mentorship_topics is None:
             self.mentorship_topics = []
+        if self.github_top_languages is None:
+            self.github_top_languages = []
+        if self.linkedin_skills is None:
+            self.linkedin_skills = []
         mentor_flag = bool(self.open_to_mentor or self.is_mentor)
         self.open_to_mentor = mentor_flag
         self.is_mentor = mentor_flag
@@ -198,6 +228,17 @@ class AlumniProfileUpdate(BaseModel):
     show_package: Optional[bool] = None
     show_personal_email: Optional[bool] = None
     show_city: Optional[bool] = None
+
+
+class GitHubSyncRequest(BaseModel):
+    github_url_or_username: str
+    overwrite_existing: bool = False
+
+
+class LinkedInSyncRequest(BaseModel):
+    linkedin_url: str
+    profile_text_or_headline: Optional[str] = None
+    overwrite_existing: bool = False
 
 
 class AlumniPaginatedResponse(BaseModel):

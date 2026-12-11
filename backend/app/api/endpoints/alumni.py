@@ -12,6 +12,14 @@ from app.schemas.alumni import (
     AlumniAuthenticatedOut,
     AlumniPrivateSelfOut,
     AlumniProfileUpdate,
+    GitHubSyncRequest,
+    LinkedInSyncRequest,
+)
+from app.services.profile_enrichment import (
+    fetch_github_profile,
+    sync_github_to_profile,
+    fetch_and_parse_linkedin,
+    sync_linkedin_to_profile,
 )
 from app.api.deps import (
     get_current_admin,
@@ -313,6 +321,45 @@ def update_alumni_profile(
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
+@router.post("/{alumni_id}/sync-github", response_model=AlumniPrivateSelfOut)
+async def sync_alumni_github_profile(
+    alumni_id: int,
+    payload: GitHubSyncRequest,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    github_data = await fetch_github_profile(payload.github_url_or_username)
+    sync_github_to_profile(profile, github_data, overwrite_existing=payload.overwrite_existing)
+    db.commit()
+    db.refresh(profile)
+    return AlumniPrivateSelfOut.model_validate(profile)
+
+
+@router.post("/{alumni_id}/sync-linkedin", response_model=AlumniPrivateSelfOut)
+async def sync_alumni_linkedin_profile(
+    alumni_id: int,
+    payload: LinkedInSyncRequest,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    linkedin_data = await fetch_and_parse_linkedin(
+        payload.linkedin_url,
+        payload.profile_text_or_headline,
+    )
+    sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
+    db.commit()
+    db.refresh(profile)
+    return AlumniPrivateSelfOut.model_validate(profile)
+
+
 @router.post("/{alumni_id}/claim", response_model=AlumniPrivateSelfOut)
 def claim_alumni_profile(
     alumni_id: int,
@@ -328,6 +375,45 @@ def claim_alumni_profile(
     if data:
         _apply_profile_updates(profile, data, db)
 
+    db.commit()
+    db.refresh(profile)
+    return AlumniPrivateSelfOut.model_validate(profile)
+
+
+@router.post("/{alumni_id}/sync-github", response_model=AlumniPrivateSelfOut)
+async def sync_alumni_github_profile(
+    alumni_id: int,
+    payload: GitHubSyncRequest,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    github_data = await fetch_github_profile(payload.github_url_or_username)
+    sync_github_to_profile(profile, github_data, overwrite_existing=payload.overwrite_existing)
+    db.commit()
+    db.refresh(profile)
+    return AlumniPrivateSelfOut.model_validate(profile)
+
+
+@router.post("/{alumni_id}/sync-linkedin", response_model=AlumniPrivateSelfOut)
+async def sync_alumni_linkedin_profile(
+    alumni_id: int,
+    payload: LinkedInSyncRequest,
+    db: Session = Depends(get_db),
+    auth_user: dict = Depends(verify_alumni_or_admin),
+):
+    profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Alumni profile not found")
+
+    linkedin_data = await fetch_and_parse_linkedin(
+        payload.linkedin_url,
+        payload.profile_text_or_headline,
+    )
+    sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
     db.commit()
     db.refresh(profile)
     return AlumniPrivateSelfOut.model_validate(profile)

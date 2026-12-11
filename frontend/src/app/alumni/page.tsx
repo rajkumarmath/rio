@@ -141,11 +141,22 @@ export default async function AlumniDirectory({
                   const displayName = alumnus.name || `${alumnus.first_name} ${alumnus.last_name}`.trim();
                   const currEmp = alumnus.employment_history?.[0];
                   const activeCompany = alumnus.company || currEmp?.company;
-                  const activeRole = alumnus.job_role || currEmp?.title;
+                  const activeRole = alumnus.job_role || currEmp?.title || alumnus.linkedin_headline;
                   const activeCity = alumnus.city || alumnus.location;
                   const batchYr = alumnus.batch_year || alumnus.batch?.year;
                   const programLabel = alumnus.program || alumnus.department?.code || alumnus.department?.name || "REVA University";
                   const mentorActive = Boolean(alumnus.open_to_mentor || alumnus.is_mentor);
+                  const displayBio = alumnus.bio || alumnus.github_bio || alumnus.linkedin_experience_summary;
+                  const techChips = (
+                    alumnus.github_top_languages && alumnus.github_top_languages.length > 0
+                      ? alumnus.github_top_languages
+                      : alumnus.linkedin_skills && alumnus.linkedin_skills.length > 0
+                        ? alumnus.linkedin_skills
+                        : alumnus.mentorship_topics || []
+                  ).slice(0, 3);
+                  const claimHref = alumnus.srn
+                    ? `/claim-profile?srn=${encodeURIComponent(alumnus.srn)}`
+                    : "/claim-profile";
 
                   return (
                     <div
@@ -170,9 +181,9 @@ export default async function AlumniDirectory({
                         }}
                       />
 
-                      <div style={{ padding: "1.25rem", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.95rem" }}>
+                      <div style={{ padding: "1.25rem", flex: 1, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: "0.9rem" }}>
                         <div>
-                          {/* Header: Avatar + Name + SRN Pill + Program/Section */}
+                          {/* Header: Avatar + Name + SRN Pill + Program/Section/Batch */}
                           <div className="flex items-start gap-sm">
                             <Link href={`/alumni/${alumnus.id}`} style={{ flexShrink: 0, position: "relative" }}>
                               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -201,14 +212,13 @@ export default async function AlumniDirectory({
                                 {alumnus.srn && (
                                   <span
                                     style={{
-                                      padding: "0.15rem 0.5rem",
+                                      padding: "0.18rem 0.55rem",
                                       borderRadius: "4px",
-                                      background: "#f1f5f9",
-                                      border: "1px solid #cbd5e1",
-                                      color: "#1e293b",
-                                      fontSize: "0.7rem",
+                                      background: "#1e293b",
+                                      color: "#ffffff",
+                                      fontSize: "0.72rem",
                                       fontWeight: 700,
-                                      letterSpacing: "0.4px",
+                                      letterSpacing: "0.5px",
                                     }}
                                   >
                                     {alumnus.srn}
@@ -220,13 +230,8 @@ export default async function AlumniDirectory({
                                 <span className="tag" style={{ fontSize: "0.7rem", padding: "0.15rem 0.5rem" }}>
                                   {programLabel}
                                   {alumnus.section ? ` • Sec ${alumnus.section}` : ""}
+                                  {batchYr ? ` • Batch ${batchYr}` : ""}
                                 </span>
-
-                                {alumnus.is_claimed && (
-                                  <span className="badge-claimed" style={{ fontSize: "0.68rem", padding: "0.15rem 0.48rem" }}>
-                                    Verified
-                                  </span>
-                                )}
 
                                 {mentorActive && (
                                   <span className="badge-mentor" style={{ fontSize: "0.68rem", padding: "0.15rem 0.48rem" }}>
@@ -237,7 +242,7 @@ export default async function AlumniDirectory({
                             </div>
                           </div>
 
-                          {/* Status & Career Block — Never Blank */}
+                          {/* Career & Academic Detail Block */}
                           <div
                             className="mt-sm"
                             style={{
@@ -279,9 +284,23 @@ export default async function AlumniDirectory({
                                     </span>
                                   )}
                                 </div>
-                                <div className="text-xs font-semibold mt-xs" style={{ color: "#334155" }}>
+                                <div className="text-xs font-semibold mt-xs" style={{ color: "#1e293b" }}>
                                   {activeRole || "Graduate Engineer / Placed"}
                                 </div>
+                                {displayBio && (
+                                  <p
+                                    className="text-xs mt-xs"
+                                    style={{
+                                      color: "#64748b",
+                                      display: "-webkit-box",
+                                      WebkitLineClamp: 2,
+                                      WebkitBoxOrient: "vertical",
+                                      overflow: "hidden",
+                                    }}
+                                  >
+                                    {displayBio}
+                                  </p>
+                                )}
                               </div>
                             ) : (
                               <div>
@@ -298,9 +317,14 @@ export default async function AlumniDirectory({
                                       fontWeight: 700,
                                     }}
                                   >
-                                    Class of {batchYr || 2026} &bull; Open to Opportunities
+                                    B.Tech {batchYr || "Final Year"} &bull; Open to Opportunities
                                   </span>
                                 </div>
+                                {activeRole && (
+                                  <div className="text-xs font-semibold mt-xs" style={{ color: "#1e293b" }}>
+                                    {activeRole}
+                                  </div>
+                                )}
                                 <p
                                   className="text-xs mt-xs"
                                   style={{
@@ -311,27 +335,41 @@ export default async function AlumniDirectory({
                                     overflow: "hidden",
                                   }}
                                 >
-                                  {alumnus.bio || `B.Tech ${programLabel} Cohort • Preparing for software engineering & AI roles`}
+                                  {displayBio || `B.Tech ${programLabel} Cohort • Preparing for software engineering & AI roles`}
                                 </p>
                               </div>
                             )}
                           </div>
 
-                          {/* Mentorship Topics + Quick Social Links */}
-                          {((alumnus.mentorship_topics && alumnus.mentorship_topics.length > 0) ||
+                          {/* Tech Stack, Mentorship & GitHub Snapshot Row */}
+                          {(techChips.length > 0 ||
+                            alumnus.github_repos_count !== null && alumnus.github_repos_count !== undefined ||
                             alumnus.linkedin_url ||
                             alumnus.github_url) && (
                             <div className="flex items-center justify-between gap-xs mt-sm" style={{ flexWrap: "wrap" }}>
-                              <div className="flex gap-xs" style={{ flexWrap: "wrap" }}>
-                                {alumnus.mentorship_topics?.slice(0, 3).map((t) => (
-                                  <Link
-                                    key={t}
-                                    href={`/alumni?open_to_mentor=true&topic=${encodeURIComponent(t)}&limit=${limit}`}
+                              <div className="flex items-center gap-xs" style={{ flexWrap: "wrap" }}>
+                                {alumnus.github_repos_count !== null && alumnus.github_repos_count !== undefined && (
+                                  <span
+                                    style={{
+                                      padding: "0.14rem 0.48rem",
+                                      borderRadius: "4px",
+                                      background: "#1e293b",
+                                      color: "#ffffff",
+                                      fontSize: "0.68rem",
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    {alumnus.github_repos_count} Repos
+                                  </span>
+                                )}
+                                {techChips.map((chip) => (
+                                  <span
+                                    key={chip}
                                     className="tag"
                                     style={{ fontSize: "0.68rem", padding: "0.14rem 0.45rem" }}
                                   >
-                                    {t}
-                                  </Link>
+                                    {chip}
+                                  </span>
                                 ))}
                               </div>
 
@@ -387,32 +425,65 @@ export default async function AlumniDirectory({
                           )}
                         </div>
 
-                        {/* Card Footer */}
+                        {/* Card Footer (Location + Claimed/Claim ID + View Profile) */}
                         <div
                           className="flex justify-between items-center pt-xs"
-                          style={{ borderTop: "1px solid #f1f5f9" }}
+                          style={{ borderTop: "1px solid #f1f5f9", flexWrap: "wrap", gap: "0.5rem" }}
                         >
-                          <div className="flex items-center gap-xs text-xs" style={{ color: "#64748b" }}>
+                          <div className="flex items-center gap-xs text-xs" style={{ color: "#64748b", flexWrap: "wrap" }}>
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                               <circle cx="12" cy="10" r="3"></circle>
                             </svg>
                             <span>{activeCity || "Bengaluru"}</span>
+                            {alumnus.is_claimed && (
+                              <span
+                                style={{
+                                  marginLeft: "4px",
+                                  padding: "0.12rem 0.45rem",
+                                  borderRadius: "4px",
+                                  background: "#fef3c7",
+                                  border: "1px solid #fde68a",
+                                  color: "#92400e",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Claimed
+                              </span>
+                            )}
                           </div>
 
-                          <Link
-                            href={`/alumni/${alumnus.id}`}
-                            className="text-xs font-semibold"
-                            style={{
-                              padding: "0.35rem 0.75rem",
-                              borderRadius: "6px",
-                              background: "#fff7ed",
-                              border: "1px solid #fed7aa",
-                              color: "#c2410c",
-                            }}
-                          >
-                            View Full Profile &rarr;
-                          </Link>
+                          <div className="flex items-center gap-xs">
+                            {!alumnus.is_claimed && (
+                              <Link
+                                href={claimHref}
+                                className="text-xs font-semibold"
+                                style={{
+                                  padding: "0.35rem 0.65rem",
+                                  borderRadius: "6px",
+                                  background: "#e85d04",
+                                  border: "1px solid #c2410c",
+                                  color: "#ffffff",
+                                }}
+                              >
+                                Claim ID
+                              </Link>
+                            )}
+                            <Link
+                              href={`/alumni/${alumnus.id}`}
+                              className="text-xs font-semibold"
+                              style={{
+                                padding: "0.35rem 0.7rem",
+                                borderRadius: "6px",
+                                background: "#fff7ed",
+                                border: "1px solid #fed7aa",
+                                color: "#c2410c",
+                              }}
+                            >
+                              View Profile &rarr;
+                            </Link>
+                          </div>
                         </div>
                       </div>
                     </div>

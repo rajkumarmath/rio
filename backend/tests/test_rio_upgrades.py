@@ -418,3 +418,80 @@ def test_cms_portal_seed_and_admin_crud(db_session):
             assert client.delete(f"/api/admin/cms/events/{ev_id}", headers=headers).status_code == 204
     finally:
         app.dependency_overrides = old_overrides
+
+
+def test_github_linkedin_enrichment_and_public_privacy(db_session):
+    """Verify enrichment helpers preserve privacy on AlumniPublicOut and extract skills/languages."""
+    from app.models import AlumniProfile
+    from app.schemas.alumni import AlumniPublicOut
+    from app.services.profile_enrichment import (
+        extract_github_username,
+        sync_github_to_profile,
+        normalize_linkedin_url,
+        parse_linkedin_text,
+        sync_linkedin_to_profile,
+    )
+
+    assert extract_github_username("https://github.com/rajkumarmath") == "rajkumarmath"
+    assert extract_github_username("@rajkumarmath") == "rajkumarmath"
+    assert normalize_linkedin_url("https://linkedin.com/in/kiran-desai/") == "https://www.linkedin.com/in/kiran-desai"
+
+    prof = AlumniProfile(
+        srn="R22EH099",
+        name="Kiran Desai",
+        first_name="Kiran",
+        last_name="Desai",
+        email="kiran@reva.edu.in",
+        reva_email="kiran@reva.edu.in",
+        personal_email="kiran@gmail.com",
+        contact_no="9998887776",
+        dob=None,
+        program="AIML",
+        section="B",
+        batch_year=2026,
+    )
+    db_session.add(prof)
+    db_session.commit()
+    db_session.refresh(prof)
+
+    sync_github_to_profile(
+        prof,
+        {
+            "github_username": "kirandesai",
+            "github_url": "https://github.com/kirandesai",
+            "github_avatar_url": "https://avatars.githubusercontent.com/u/1?v=4",
+            "github_bio": "Building FastAPI and React systems",
+            "company": "Stellantis",
+            "city": "Bengaluru",
+            "github_repos_count": 18,
+            "github_followers": 42,
+            "github_top_languages": ["Python", "TypeScript", "SQL"],
+        },
+        overwrite_existing=False,
+    )
+
+    parsed_li = parse_linkedin_text(
+        "ML Engineer at Walmart Global Tech\nWorked on Python, React, FastAPI, PostgreSQL and Machine Learning."
+    )
+    assert parsed_li["job_role"] == "ML Engineer"
+    assert parsed_li["company"] == "Walmart Global Tech"
+    assert "Python" in parsed_li["linkedin_skills"]
+
+    sync_linkedin_to_profile(
+        prof,
+        {"linkedin_url": "https://www.linkedin.com/in/kiran-desai", **parsed_li},
+        overwrite_existing=True,
+    )
+    db_session.commit()
+    db_session.refresh(prof)
+
+    pub = AlumniPublicOut.model_validate(prof).model_dump()
+    assert pub["srn"] == "R22EH099"
+    assert pub["github_username"] == "kirandesai"
+    assert pub["github_repos_count"] == 18
+    assert pub["github_top_languages"] == ["Python", "TypeScript", "SQL"]
+    assert pub["linkedin_headline"] == "ML Engineer at Walmart Global Tech"
+    assert "contact_no" not in pub
+    assert "personal_email" not in pub
+    assert "reva_email" not in pub
+    assert "dob" not in pub

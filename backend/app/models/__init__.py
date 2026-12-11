@@ -66,6 +66,20 @@ class AlumniProfile(Base):
     github_url = Column(String(255), nullable=True)
     avatar_url = Column(String(500), nullable=True)
 
+    # GitHub & LinkedIn Profile Enrichment
+    github_username = Column(String(100), index=True, nullable=True)
+    github_avatar_url = Column(String(500), nullable=True)
+    github_bio = Column(Text, nullable=True)
+    github_repos_count = Column(Integer, nullable=True)
+    github_followers = Column(Integer, nullable=True)
+    github_top_languages = Column(JSON, nullable=True)
+    github_last_synced_at = Column(DateTime(timezone=True), nullable=True)
+
+    linkedin_headline = Column(String(255), nullable=True)
+    linkedin_skills = Column(JSON, nullable=True)
+    linkedin_experience_summary = Column(Text, nullable=True)
+    linkedin_last_synced_at = Column(DateTime(timezone=True), nullable=True)
+
     # Authentication & OTP Claim Verification
     password_hash = Column(String(255), nullable=True)
     is_claimed = Column(Boolean, default=False, nullable=False)

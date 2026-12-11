@@ -15,6 +15,11 @@ from app.models import (
 )
 from app.schemas.admin_alumni import AlumniAdminPaginatedResponse, AlumniAdminResponse, AlumniCreateUpdate
 from app.api.deps import get_current_admin
+from app.services.profile_enrichment import (
+    fetch_github_profile,
+    sync_github_to_profile,
+    normalize_linkedin_url,
+)
 
 router = APIRouter()
 
@@ -121,6 +126,14 @@ def bulk_delete_all_alumni(
     return {"deleted_count": int(deleted_count)}
 
 
+@router.get("/preview-github")
+async def preview_github_for_admin(
+    github: str = Query(..., min_length=1),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    return await fetch_github_profile(github)
+
+
 @router.get("/{alumni_id}", response_model=AlumniAdminResponse)
 def get_alumni_admin(alumni_id: int, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
     profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
@@ -130,21 +143,32 @@ def get_alumni_admin(alumni_id: int, db: Session = Depends(get_db), admin: Admin
 
 
 @router.post("/", response_model=AlumniAdminResponse, status_code=status.HTTP_201_CREATED)
-def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
-    existing = db.query(AlumniProfile).filter(AlumniProfile.email == data.email).first()
+async def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
+    existing = db.query(AlumniProfile).filter(func.lower(AlumniProfile.email) == data.email.strip().lower()).first()
     if existing:
-        raise HTTPException(status_code=400, detail="Email already registered")
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An alumni profile with this email already exists")
 
-    if data.srn:
-        existing_srn = db.query(AlumniProfile).filter(AlumniProfile.srn == data.srn.strip().upper()).first()
+    normalized_srn = data.srn.strip().upper() if data.srn and data.srn.strip() else None
+    if normalized_srn:
+        existing_srn = db.query(AlumniProfile).filter(func.lower(AlumniProfile.srn) == normalized_srn.lower()).first()
         if existing_srn:
-            raise HTTPException(status_code=400, detail="SRN already registered")
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"SRN '{normalized_srn}' is already registered",
+            )
+
+    normalized_linkedin = None
+    if data.linkedin_url and data.linkedin_url.strip():
+        try:
+            normalized_linkedin = normalize_linkedin_url(data.linkedin_url)
+        except HTTPException:
+            normalized_linkedin = data.linkedin_url.strip()
 
     mentor_flag = bool(data.open_to_mentor or data.is_mentor)
     full_name = data.name or f"{data.first_name} {data.last_name}".strip()
 
     profile = AlumniProfile(
-        srn=data.srn.strip().upper() if data.srn else None,
+        srn=normalized_srn,
         name=full_name,
         first_name=data.first_name,
         last_name=data.last_name,
@@ -164,8 +188,8 @@ def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db), admin
         job_role=data.job_role,
         package_lpa=data.package_lpa,
         bio=data.bio,
-        linkedin_url=data.linkedin_url,
-        github_url=data.github_url,
+        linkedin_url=normalized_linkedin,
+        github_url=data.github_url.strip() if data.github_url else None,
         avatar_url=data.avatar_url,
         is_claimed=bool(data.is_claimed),
         is_mentor=mentor_flag,
@@ -177,6 +201,14 @@ def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db), admin
         department_id=data.department_id,
         batch_id=data.batch_id
     )
+
+    if data.github_url and data.github_url.strip():
+        try:
+            gh_data = await fetch_github_profile(data.github_url.strip())
+            sync_github_to_profile(profile, gh_data, overwrite_existing=False)
+        except HTTPException:
+            pass
+
     db.add(profile)
     db.commit()
     db.refresh(profile)
@@ -184,22 +216,38 @@ def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db), admin
 
 
 @router.put("/{alumni_id}", response_model=AlumniAdminResponse)
-def update_alumni(alumni_id: int, data: AlumniCreateUpdate, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
+async def update_alumni(alumni_id: int, data: AlumniCreateUpdate, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
     profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
 
-    if data.email != profile.email:
-        existing = db.query(AlumniProfile).filter(AlumniProfile.email == data.email).first()
+    if data.email.strip().lower() != profile.email.lower():
+        existing = db.query(AlumniProfile).filter(
+            func.lower(AlumniProfile.email) == data.email.strip().lower(),
+            AlumniProfile.id != alumni_id,
+        ).first()
         if existing:
-            raise HTTPException(status_code=400, detail="Email already registered")
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered to another profile")
 
+    if data.srn is not None:
+        normalized_srn = data.srn.strip().upper() if data.srn.strip() else None
+        if normalized_srn:
+            existing_srn = db.query(AlumniProfile).filter(
+                func.lower(AlumniProfile.srn) == normalized_srn.lower(),
+                AlumniProfile.id != alumni_id,
+            ).first()
+            if existing_srn:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail=f"SRN '{normalized_srn}' is already assigned to another alumni profile",
+                )
+        profile.srn = normalized_srn
+
+    prev_github = (profile.github_url or "").strip()
     profile.first_name = data.first_name
     profile.last_name = data.last_name
     profile.name = data.name or f"{data.first_name} {data.last_name}".strip()
     profile.email = data.email
-    if data.srn is not None:
-        profile.srn = data.srn.strip().upper() or None
     if data.section is not None:
         profile.section = data.section
     if data.program is not None:
@@ -231,7 +279,7 @@ def update_alumni(alumni_id: int, data: AlumniCreateUpdate, db: Session = Depend
     profile.bio = data.bio
     profile.linkedin_url = data.linkedin_url
     if data.github_url is not None:
-        profile.github_url = data.github_url
+        profile.github_url = data.github_url.strip() or None
     if data.avatar_url is not None:
         profile.avatar_url = data.avatar_url
     if data.is_claimed is not None:
@@ -250,6 +298,13 @@ def update_alumni(alumni_id: int, data: AlumniCreateUpdate, db: Session = Depend
         profile.show_city = data.show_city
     profile.department_id = data.department_id
     profile.batch_id = data.batch_id
+
+    if profile.github_url and (profile.github_url != prev_github or profile.github_last_synced_at is None):
+        try:
+            gh_data = await fetch_github_profile(profile.github_url)
+            sync_github_to_profile(profile, gh_data, overwrite_existing=False)
+        except HTTPException:
+            pass
 
     db.commit()
     db.refresh(profile)

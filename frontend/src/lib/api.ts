@@ -1,5 +1,5 @@
 const RAW_API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, "");
+export const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, "");
 
 export class ApiError extends Error {
   status: number;
@@ -84,6 +84,19 @@ export interface Alumni {
   github_url?: string | null;
   avatar_url?: string | null;
 
+  // GitHub & LinkedIn enrichment fields
+  github_username?: string | null;
+  github_avatar_url?: string | null;
+  github_bio?: string | null;
+  github_repos_count?: number | null;
+  github_followers?: number | null;
+  github_top_languages?: string[];
+  github_last_synced_at?: string | null;
+  linkedin_headline?: string | null;
+  linkedin_skills?: string[];
+  linkedin_experience_summary?: string | null;
+  linkedin_last_synced_at?: string | null;
+
   // Present only on authenticated / self / admin responses
   email?: string | null;
   reva_email?: string | null;
@@ -110,6 +123,9 @@ export interface Alumni {
 
 export function getAlumniAvatarUrl(alumnus: {
   avatar_url?: string | null;
+  github_avatar_url?: string | null;
+  github_username?: string | null;
+  github_url?: string | null;
   linkedin_url?: string | null;
   name?: string | null;
   first_name?: string;
@@ -118,14 +134,28 @@ export function getAlumniAvatarUrl(alumnus: {
   if (alumnus.avatar_url && alumnus.avatar_url.trim()) {
     return alumnus.avatar_url.trim();
   }
+  if (alumnus.github_avatar_url && alumnus.github_avatar_url.trim()) {
+    return alumnus.github_avatar_url.trim();
+  }
   const displayName = (alumnus.name || `${alumnus.first_name || ""} ${alumnus.last_name || ""}`).trim() || "Alumni";
+  if (alumnus.github_username) {
+    return `https://github.com/${alumnus.github_username.trim()}.png?size=200`;
+  }
   if (alumnus.linkedin_url) {
     const match = alumnus.linkedin_url.match(/linkedin\.com\/in\/([a-zA-Z0-9_-]+)/i);
     if (match && match[1]) {
-      return `https://unavatar.io/linkedin/${match[1]}?fallback=https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=ea580c&color=ffffff&bold=true`;
+      return `https://unavatar.io/linkedin/${match[1]}?fallback=https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=e85d04&color=ffffff&bold=true`;
     }
   }
-  return `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=ea580c&color=ffffff&bold=true`;
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=e85d04&color=ffffff&bold=true`;
+}
+
+export async function getLinkedInOAuthStatus(): Promise<{ oauth_configured: boolean }> {
+  try {
+    return await fetchApi<{ oauth_configured: boolean }>("/api/auth/linkedin/status");
+  } catch {
+    return { oauth_configured: false };
+  }
 }
 
 export interface AlumniPaginatedResponse {

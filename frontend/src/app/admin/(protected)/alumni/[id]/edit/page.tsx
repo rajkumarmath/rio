@@ -9,23 +9,25 @@ export default async function EditAlumniPage({ params }: { params: Promise<{ id:
   let data = null;
 
   try {
-    data = await getAdminAlumniProfile(parseInt(id));
-  } catch (err: any) {
-    if (err.status === 404) {
+    data = await getAdminAlumniProfile(parseInt(id, 10));
+  } catch (err: unknown) {
+    if (typeof err === "object" && err !== null && "status" in err && (err as { status: number }).status === 404) {
       notFound();
     }
   }
 
   if (!data) {
-    return <div className="card text-center" style={{ color: 'red' }}>Error loading profile.</div>;
+    return (
+      <div className="card text-center" style={{ color: "#991b1b", background: "#fee2e2", borderColor: "#dc2626" }}>
+        Error loading profile.
+      </div>
+    );
   }
 
   return (
     <div>
-      <h1 className="mb-md">Edit Alumni</h1>
-      <div className="card" style={{ maxWidth: '600px' }}>
-        <EditAlumniForm initialData={data} />
-      </div>
+      <h1 className="mb-md" style={{ color: "#1e293b" }}>Edit Alumni</h1>
+      <EditAlumniForm initialData={data} />
     </div>
   );
 }

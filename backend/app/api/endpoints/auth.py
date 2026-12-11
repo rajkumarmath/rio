@@ -1,9 +1,14 @@
 import random
+import secrets
 import smtplib
 from datetime import datetime, timedelta, timezone, date
 from email.message import EmailMessage
-from typing import Union
-from fastapi import APIRouter, Depends, HTTPException, status, Request
+from typing import Optional, Union
+from urllib.parse import urlencode
+import httpx
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, func
@@ -424,3 +429,134 @@ async def login_alumni(
         "last_name": alumnus.last_name,
         "email": alumnus.reva_email or alumnus.email
     }
+
+
+@router.get("/linkedin/status")
+def linkedin_oauth_status():
+    configured = bool(settings.LINKEDIN_CLIENT_ID and settings.LINKEDIN_CLIENT_SECRET)
+    return {"oauth_configured": configured}
+
+
+@router.get("/linkedin/connect")
+def linkedin_oauth_connect(
+    request: Request,
+    alumni_id: int = Query(...),
+    token: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    if not (settings.LINKEDIN_CLIENT_ID and settings.LINKEDIN_CLIENT_SECRET):
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="LinkedIn OpenID Connect OAuth is not configured on the server. Use LinkedIn URL + Profile Text sync instead.",
+        )
+
+    raw_token = token
+    if not raw_token:
+        auth_header = request.headers.get("Authorization", "")
+        if auth_header.startswith("Bearer "):
+            raw_token = auth_header.split(" ", 1)[1].strip()
+    if not raw_token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
+    try:
+        decoded = jwt.decode(raw_token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        sub = str(decoded.get("sub", ""))
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session token.")
+
+    if sub.startswith("alumni:"):
+        try:
+            owner_id = int(sub.split(":")[1])
+        except (ValueError, IndexError):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Invalid alumni session.")
+        if owner_id != alumni_id:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="You may only connect your own profile.")
+    else:
+        admin = db.query(AdministrativeUser).filter(AdministrativeUser.id == int(sub)).first()
+        if not admin:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unauthorized.")
+
+    redirect_uri = settings.LINKEDIN_REDIRECT_URI or str(request.url_for("linkedin_oauth_callback"))
+    state_token = jwt.encode(
+        {
+            "alumni_id": alumni_id,
+            "nonce": secrets.token_urlsafe(12),
+            "exp": datetime.now(timezone.utc) + timedelta(minutes=15),
+        },
+        settings.SECRET_KEY,
+        algorithm=settings.ALGORITHM,
+    )
+    params = urlencode({
+        "response_type": "code",
+        "client_id": settings.LINKEDIN_CLIENT_ID,
+        "redirect_uri": redirect_uri,
+        "state": state_token,
+        "scope": "openid profile email",
+    })
+    return RedirectResponse(url=f"https://www.linkedin.com/oauth/v2/authorization?{params}")
+
+
+@router.get("/linkedin/callback", name="linkedin_oauth_callback")
+async def linkedin_oauth_callback(
+    request: Request,
+    code: Optional[str] = Query(None),
+    state: Optional[str] = Query(None),
+    error: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    frontend_base = settings.FRONTEND_URL.split(",")[0].strip().rstrip("/")
+    if error or not code or not state:
+        return RedirectResponse(url=f"{frontend_base}/signin?linkedin_error=cancelled")
+
+    if not (settings.LINKEDIN_CLIENT_ID and settings.LINKEDIN_CLIENT_SECRET):
+        return RedirectResponse(url=f"{frontend_base}/signin?linkedin_error=unconfigured")
+
+    try:
+        state_payload = jwt.decode(state, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        alumni_id = int(state_payload["alumni_id"])
+    except Exception:
+        return RedirectResponse(url=f"{frontend_base}/signin?linkedin_error=invalid_state")
+
+    alumnus = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
+    if not alumnus:
+        return RedirectResponse(url=f"{frontend_base}/alumni")
+
+    redirect_uri = settings.LINKEDIN_REDIRECT_URI or str(request.url_for("linkedin_oauth_callback"))
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            token_res = await client.post(
+                "https://www.linkedin.com/oauth/v2/accessToken",
+                data={
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": redirect_uri,
+                    "client_id": settings.LINKEDIN_CLIENT_ID,
+                    "client_secret": settings.LINKEDIN_CLIENT_SECRET,
+                },
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+            )
+            if token_res.status_code != 200:
+                return RedirectResponse(url=f"{frontend_base}/alumni/{alumni_id}/edit?linkedin=error")
+
+            access_token = token_res.json().get("access_token")
+            userinfo_res = await client.get(
+                "https://api.linkedin.com/v2/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if userinfo_res.status_code != 200:
+                return RedirectResponse(url=f"{frontend_base}/alumni/{alumni_id}/edit?linkedin=error")
+
+            info = userinfo_res.json()
+    except httpx.HTTPError:
+        return RedirectResponse(url=f"{frontend_base}/alumni/{alumni_id}/edit?linkedin=error")
+
+    if info.get("picture"):
+        alumnus.avatar_url = info["picture"]
+    if info.get("name") and not (alumnus.name or "").strip():
+        alumnus.name = info["name"].strip()
+    if info.get("email") and not alumnus.personal_email:
+        alumnus.personal_email = info["email"].strip()
+    alumnus.linkedin_last_synced_at = datetime.now(timezone.utc)
+    db.commit()
+
+    return RedirectResponse(url=f"{frontend_base}/alumni/{alumni_id}/edit?linkedin=synced")
