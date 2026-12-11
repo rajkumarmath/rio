@@ -69,8 +69,10 @@ class AlumniPublicOut(BaseModel):
     linkedin_skills: Optional[List[str]] = []
     linkedin_experience_summary: Optional[str] = None
 
+    contact_email: Optional[str] = None
     contact_gmail: Optional[str] = None
     personal_email: Optional[str] = Field(default=None, exclude=True)
+    reva_email: Optional[str] = Field(default=None, exclude=True)
     show_personal_email: bool = Field(default=False, exclude=True)
 
     is_claimed: bool = False
@@ -108,10 +110,12 @@ class AlumniPublicOut(BaseModel):
             self.linkedin_skills = []
         if not (self.avatar_url and self.avatar_url.strip()):
             self.avatar_url = self.github_avatar_url.strip() if (self.github_avatar_url and self.github_avatar_url.strip()) else None
-        if self.show_personal_email and self.personal_email and self.personal_email.strip():
-            self.contact_gmail = self.personal_email.strip()
+        if self.is_claimed and (self.show_personal_email is not False):
+            resolved_contact = (self.personal_email or self.reva_email or "").strip() or None
         else:
-            self.contact_gmail = None
+            resolved_contact = None
+        self.contact_email = resolved_contact
+        self.contact_gmail = resolved_contact
         # Sync legacy is_mentor with open_to_mentor
         mentor_flag = bool(self.open_to_mentor or self.is_mentor)
         self.open_to_mentor = mentor_flag
@@ -182,6 +186,7 @@ class AlumniPrivateSelfOut(BaseModel):
     linkedin_skills: Optional[List[str]] = []
     linkedin_experience_summary: Optional[str] = None
     linkedin_last_synced_at: Optional[datetime] = None
+    contact_email: Optional[str] = None
     contact_gmail: Optional[str] = None
 
     is_claimed: bool = False
@@ -213,10 +218,12 @@ class AlumniPrivateSelfOut(BaseModel):
             self.linkedin_skills = []
         if not (self.avatar_url and self.avatar_url.strip()):
             self.avatar_url = self.github_avatar_url.strip() if (self.github_avatar_url and self.github_avatar_url.strip()) else None
-        if self.show_personal_email and self.personal_email and self.personal_email.strip():
-            self.contact_gmail = self.personal_email.strip()
+        if self.is_claimed and (self.show_personal_email is not False):
+            resolved_contact = (self.personal_email or self.reva_email or "").strip() or None
         else:
-            self.contact_gmail = None
+            resolved_contact = None
+        self.contact_email = resolved_contact
+        self.contact_gmail = resolved_contact
         mentor_flag = bool(self.open_to_mentor or self.is_mentor)
         self.open_to_mentor = mentor_flag
         self.is_mentor = mentor_flag

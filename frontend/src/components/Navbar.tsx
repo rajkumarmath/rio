@@ -1,12 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { logoutAlumniAsVisitorAction } from "@/app/actions";
 
 export interface NavbarUserBadge {
   role: "alumni";
+  alumniId: number;
   label: string;
   href: string;
 }
@@ -24,10 +26,31 @@ const NAV_ITEMS = [
 
 export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBadge | null }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
 
   return (
     <header style={{ position: "sticky", top: 0, zIndex: 100, backgroundColor: "#ffffff" }}>
@@ -123,13 +146,98 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           })}
 
           {userBadge ? (
-            <Link
-              href={userBadge.href}
-              className="btn btn-primary"
-              style={{ padding: "0.48rem 0.95rem", fontSize: "0.84rem", marginLeft: "0.35rem" }}
-            >
-              {userBadge.label}
-            </Link>
+            <div ref={dropdownRef} style={{ position: "relative", marginLeft: "0.35rem" }}>
+              <button
+                type="button"
+                onClick={() => setMenuOpen((prev) => !prev)}
+                aria-expanded={menuOpen}
+                aria-haspopup="menu"
+                className="btn btn-primary"
+                style={{
+                  padding: "0.48rem 0.9rem",
+                  fontSize: "0.84rem",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                }}
+              >
+                <span>{userBadge.label}</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              {menuOpen && (
+                <div
+                  role="menu"
+                  style={{
+                    position: "absolute",
+                    right: 0,
+                    top: "calc(100% + 8px)",
+                    minWidth: "220px",
+                    backgroundColor: "#ffffff",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "8px",
+                    boxShadow: "0 10px 25px rgba(15, 23, 42, 0.14)",
+                    padding: "0.4rem",
+                    zIndex: 200,
+                  }}
+                >
+                  <Link
+                    href={`/alumni/${userBadge.alumniId}`}
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    style={{
+                      display: "block",
+                      padding: "0.55rem 0.8rem",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                      fontWeight: 600,
+                      color: "#1e293b",
+                    }}
+                  >
+                    View My Profile
+                  </Link>
+                  <Link
+                    href={`/alumni/${userBadge.alumniId}/edit`}
+                    role="menuitem"
+                    onClick={() => setMenuOpen(false)}
+                    style={{
+                      display: "block",
+                      padding: "0.55rem 0.8rem",
+                      borderRadius: "6px",
+                      fontSize: "0.85rem",
+                      fontWeight: 600,
+                      color: "#e85d04",
+                    }}
+                  >
+                    Edit My Profile
+                  </Link>
+                  <hr style={{ margin: "0.35rem 0", borderColor: "#f1f5f9" }} />
+                  <form action={logoutAlumniAsVisitorAction}>
+                    <button
+                      type="submit"
+                      role="menuitem"
+                      onClick={() => setMenuOpen(false)}
+                      style={{
+                        width: "100%",
+                        textAlign: "left",
+                        padding: "0.55rem 0.8rem",
+                        borderRadius: "6px",
+                        border: "none",
+                        background: "transparent",
+                        fontSize: "0.84rem",
+                        fontWeight: 600,
+                        color: "#991b1b",
+                        cursor: "pointer",
+                      }}
+                    >
+                      Logout (View as Visitor)
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
           ) : (
             <Link
               href="/signin"
@@ -204,14 +312,34 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
               );
             })}
             {userBadge ? (
-              <Link
-                href={userBadge.href}
-                onClick={() => setMobileOpen(false)}
-                className="btn btn-primary"
-                style={{ width: "100%" }}
-              >
-                {userBadge.label}
-              </Link>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", paddingTop: "0.4rem", borderTop: "1px solid #e5e7eb" }}>
+                <Link
+                  href={`/alumni/${userBadge.alumniId}`}
+                  onClick={() => setMobileOpen(false)}
+                  className="btn btn-primary"
+                  style={{ width: "100%" }}
+                >
+                  View My Profile ({userBadge.label})
+                </Link>
+                <Link
+                  href={`/alumni/${userBadge.alumniId}/edit`}
+                  onClick={() => setMobileOpen(false)}
+                  className="btn btn-accent"
+                  style={{ width: "100%" }}
+                >
+                  Edit My Profile
+                </Link>
+                <form action={logoutAlumniAsVisitorAction}>
+                  <button
+                    type="submit"
+                    onClick={() => setMobileOpen(false)}
+                    className="btn btn-outline"
+                    style={{ width: "100%", color: "#991b1b", borderColor: "#fca5a5", background: "#fee2e2" }}
+                  >
+                    Logout (View as Visitor)
+                  </button>
+                </form>
+              </div>
             ) : (
               <Link
                 href="/signin"

@@ -43,8 +43,9 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
   );
 
   const connectEmail = profile.reva_email || profile.personal_email || profile.email;
-  const gmailComposeUrl = profile.contact_gmail
-    ? buildGmailComposeUrl(profile.contact_gmail, displayName)
+  const publicContactEmail = profile.contact_email || profile.contact_gmail;
+  const gmailComposeUrl = publicContactEmail
+    ? buildGmailComposeUrl(publicContactEmail, displayName)
     : null;
   const claimHref = profile.srn ? `/claim-profile?srn=${encodeURIComponent(profile.srn)}` : "/claim-profile";
 
@@ -99,7 +100,7 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
                   </span>
                 )}
                 {profile.is_claimed && (
-                  <span className="badge-claimed">Claimed</span>
+                  <span className="badge-claimed">&check; Claimed</span>
                 )}
                 {mentorActive && (
                   <span
@@ -171,14 +172,23 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
                 href={gmailComposeUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn btn-accent"
-                style={{ fontSize: "0.86rem", display: "inline-flex", alignItems: "center", gap: "6px" }}
+                className="btn btn-outline"
+                style={{
+                  fontSize: "0.86rem",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  background: "#fff7ed",
+                  borderColor: "#fed7aa",
+                  color: "#c2410c",
+                  fontWeight: 700,
+                }}
               >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <rect x="2" y="4" width="20" height="16" rx="2" />
                   <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                 </svg>
-                <span>Connect via Gmail</span>
+                <span>Gmail</span>
               </a>
             )}
 

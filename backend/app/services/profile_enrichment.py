@@ -329,15 +329,102 @@ def _extract_json_ld_person(page_html: str) -> Dict[str, Any]:
     return result
 
 
+def _parse_linkedin_title_string(raw_title: str) -> Dict[str, Optional[str]]:
+    """Parse 'Name - Role - Company | LinkedIn' or 'Name - Role at Company | LinkedIn' titles."""
+    cleaned = re.sub(r"\s*\|\s*LinkedIn\s*$", "", html.unescape(raw_title or ""), flags=re.IGNORECASE).strip()
+    parts = [p.strip() for p in re.split(r"\s+[-\u2013\u2014]\s+", cleaned) if p.strip()]
+    out: Dict[str, Optional[str]] = {"name": None, "job_role": None, "company": None, "headline": None}
+    if not parts:
+        return out
+
+    out["name"] = parts[0]
+    if len(parts) >= 3:
+        out["job_role"] = parts[1]
+        out["company"] = parts[2]
+        out["headline"] = f"{parts[1]} at {parts[2]}"
+    elif len(parts) == 2:
+        second = parts[1]
+        out["headline"] = second
+        at_m = re.search(r"^(.{2,80}?)\s+(?:at|@)\s+([A-Za-z0-9 &.,'-]{2,80})$", second, re.IGNORECASE)
+        if at_m:
+            out["job_role"] = at_m.group(1).strip(" -|,")
+            out["company"] = at_m.group(2).strip(" -|,")
+        else:
+            out["job_role"] = second
+    return out
+
+
+def _extract_city_from_snippet(text: str) -> Optional[str]:
+    if not text:
+        return None
+    loc_m = re.search(
+        r"(?:Location\s*:\s*|\b)(Bengaluru|Bangalore|Hyderabad|Mumbai|Pune|Chennai|Delhi|New Delhi|Gurugram|Gurgaon|Noida|Kolkata|Mysuru|Mysore|Kochi|Coimbatore)\b",
+        text,
+        re.IGNORECASE,
+    )
+    if loc_m:
+        city = loc_m.group(1).strip()
+        if city.lower() == "bangalore":
+            return "Bengaluru"
+        return city
+    return None
+
+
+def _strip_html_tags(raw: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", raw or ""))).strip()
+
+
+async def _query_duckduckgo_linkedin(slug: str) -> Dict[str, Optional[str]]:
+    """Query DuckDuckGo HTML public search index for indexed LinkedIn title and snippet."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as client:
+            resp = await client.get(
+                "https://html.duckduckgo.com/html/",
+                params={"q": f"site:linkedin.com/in/{slug}"},
+                headers=headers,
+            )
+            if resp.status_code != 200 or not resp.text:
+                return {}
+
+            titles = re.findall(
+                r'<a[^>]+class=["\'][^"\']*result__a[^"\']*["\'][^>]*>(.*?)</a>',
+                resp.text,
+                re.IGNORECASE | re.DOTALL,
+            )
+            snippets = re.findall(
+                r'<(?:a|div|span)[^>]+class=["\'][^"\']*result__snippet[^"\']*["\'][^>]*>(.*?)</(?:a|div|span)>',
+                resp.text,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if not titles:
+                return {}
+
+            return {
+                "title": _strip_html_tags(titles[0]),
+                "snippet": _strip_html_tags(snippets[0]) if snippets else None,
+            }
+    except httpx.HTTPError:
+        return {}
+
+
 async def fetch_and_parse_linkedin(
     linkedin_url: str,
     profile_text_or_headline: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Validate & normalize LinkedIn URL, attempt Proxycurl or public OpenGraph + JSON-LD extraction,
-    detect LinkedIn HTTP 999/403 authwall gracefully, and extract role, company, skills, and @gmail.com.
+    Resolve LinkedIn public metadata cleanly via:
+    Step A: Proxycurl or SerpAPI if configured.
+    Step B: Public search index snippet lookup (DuckDuckGo HTML, never IP-blocked by LinkedIn).
+    Step C: Fallback text & OpenGraph parsing for role, company, skills, city, bio, and @gmail.com.
     """
     normalized_url = normalize_linkedin_url(linkedin_url)
+    slug_m = LINKEDIN_SLUG_RE.search(normalized_url)
+    slug = slug_m.group(1) if slug_m else ""
     fallback_clean = (profile_text_or_headline or "").strip()
 
     extracted_name: Optional[str] = None
@@ -350,7 +437,7 @@ async def fetch_and_parse_linkedin(
     extracted_skills: List[str] = []
     authwall_blocked = False
 
-    # 1. Optional Proxycurl API if configured
+    # Step A1: Optional Proxycurl API
     if settings.PROXYCURL_API_KEY and settings.PROXYCURL_API_KEY.strip():
         try:
             async with httpx.AsyncClient(timeout=12.0) as client:
@@ -375,12 +462,52 @@ async def fetch_and_parse_linkedin(
         except httpx.HTTPError:
             pass
 
-    # 2. Direct public OpenGraph + JSON-LD fetch if Proxycurl didn't populate
+    # Step A2: Optional SerpAPI Google search lookup
+    if not (extracted_headline or extracted_bio) and settings.SERPAPI_KEY and settings.SERPAPI_KEY.strip() and slug:
+        try:
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                serp_res = await client.get(
+                    "https://serpapi.com/search.json",
+                    params={
+                        "engine": "google",
+                        "q": f"site:linkedin.com/in/{slug}",
+                        "api_key": settings.SERPAPI_KEY.strip(),
+                    },
+                )
+                if serp_res.status_code == 200:
+                    organic = serp_res.json().get("organic_results") or []
+                    if organic and isinstance(organic[0], dict):
+                        t_info = _parse_linkedin_title_string(organic[0].get("title") or "")
+                        extracted_name = extracted_name or t_info["name"]
+                        extracted_role = extracted_role or t_info["job_role"]
+                        extracted_company = extracted_company or t_info["company"]
+                        extracted_headline = extracted_headline or t_info["headline"]
+                        snippet = (organic[0].get("snippet") or "").strip()
+                        if snippet:
+                            extracted_bio = snippet
+                            extracted_city = extracted_city or _extract_city_from_snippet(snippet)
+        except httpx.HTTPError:
+            pass
+
+    # Step B: Public DuckDuckGo Search Index lookup (avoids LinkedIn 999 IP block)
+    if not (extracted_headline or extracted_bio) and slug:
+        ddg = await _query_duckduckgo_linkedin(slug)
+        if ddg.get("title"):
+            t_info = _parse_linkedin_title_string(ddg["title"] or "")
+            extracted_name = extracted_name or t_info["name"]
+            extracted_role = extracted_role or t_info["job_role"]
+            extracted_company = extracted_company or t_info["company"]
+            extracted_headline = extracted_headline or t_info["headline"]
+        if ddg.get("snippet"):
+            extracted_bio = ddg["snippet"]
+            extracted_city = extracted_city or _extract_city_from_snippet(ddg["snippet"] or "")
+
+    # Step B2: Direct OpenGraph + JSON-LD fallback only if search index returned nothing
     og_title: Optional[str] = None
     og_desc: Optional[str] = None
     if not (extracted_headline or extracted_bio):
         try:
-            async with httpx.AsyncClient(timeout=8.0, follow_redirects=True) as client:
+            async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
                 resp = await client.get(
                     normalized_url,
                     headers={
@@ -422,10 +549,16 @@ async def fetch_and_parse_linkedin(
                             candidate = html.unescape(title_m.group(1)).strip()
                             if "sign in" not in candidate.lower() and candidate.lower() != "linkedin":
                                 og_title = candidate
+                                t_info = _parse_linkedin_title_string(og_title)
+                                extracted_name = extracted_name or t_info["name"]
+                                extracted_role = extracted_role or t_info["job_role"]
+                                extracted_company = extracted_company or t_info["company"]
+                                extracted_headline = extracted_headline or t_info["headline"]
                         if desc_m:
                             candidate_desc = html.unescape(desc_m.group(1)).strip()
                             if "sign in" not in candidate_desc.lower() and "join now" not in candidate_desc.lower():
                                 og_desc = candidate_desc
+                                extracted_city = extracted_city or _extract_city_from_snippet(og_desc)
                         if img_m and not extracted_avatar:
                             img_cand = html.unescape(img_m.group(1)).strip()
                             if "static.licdn.com" in img_cand or "media.licdn.com" in img_cand:
@@ -436,31 +569,24 @@ async def fetch_and_parse_linkedin(
         except httpx.HTTPError:
             authwall_blocked = True
 
+    # Step C: Merge fallback text (if provided) with indexed results
     combined_parts = []
     if fallback_clean:
         combined_parts.append(fallback_clean)
-    else:
-        if extracted_headline:
-            combined_parts.append(extracted_headline)
-        elif og_title:
-            stripped_title = re.sub(r"\s*\|\s*LinkedIn\s*$", "", og_title, flags=re.IGNORECASE).strip()
-            parts = [p.strip() for p in stripped_title.split(" - ") if p.strip()]
-            if parts and not extracted_name:
-                extracted_name = parts[0]
-            if len(parts) >= 2:
-                combined_parts.append(" at ".join(parts[1:3]))
-        if extracted_bio:
-            combined_parts.append(extracted_bio)
-        elif og_desc:
-            combined_parts.append(og_desc)
+    if extracted_headline:
+        combined_parts.append(extracted_headline)
+    if extracted_bio:
+        combined_parts.append(extracted_bio)
+    elif og_desc:
+        combined_parts.append(og_desc)
 
     combined_text = "\n".join(combined_parts)
-    parsed = parse_linkedin_text(combined_text)
+    parsed = parse_linkedin_text(fallback_clean if fallback_clean else combined_text)
 
     if authwall_blocked and not fallback_clean and not (extracted_headline or og_title or extracted_bio):
         return {
             "status": "authwall_blocked",
-            "message": "LinkedIn blocked automated fetch. Paste your LinkedIn headline/About/Contact text below to auto-extract role, company, skills, and Gmail, or add your Gmail manually.",
+            "message": "No public LinkedIn index snippet was found and direct fetch was blocked. Paste your LinkedIn headline/About/Contact text below to auto-extract role, company, skills, and Gmail, or add your Gmail manually.",
             "linkedin_url": normalized_url,
             "extracted_gmail": None,
             "linkedin_headline": None,
@@ -470,26 +596,34 @@ async def fetch_and_parse_linkedin(
             "linkedin_experience_summary": None,
         }
 
-    merged_skills = extracted_skills or parsed["linkedin_skills"]
+    merged_skills = extracted_skills or extract_linkedin_keywords(combined_text)
     gmail_scan_pool = "\n".join(x for x in [combined_text, extracted_bio or "", og_desc or ""] if x)
     gmail_hits = GMAIL_RE.findall(gmail_scan_pool)
     extracted_gmail = gmail_hits[0].lower() if gmail_hits else parsed.get("extracted_gmail")
+
+    resolved_role = parsed.get("job_role") or extracted_role
+    resolved_company = parsed.get("company") or extracted_company
+    resolved_city = extracted_city or _extract_city_from_snippet(combined_text)
+    resolved_bio = parsed.get("linkedin_experience_summary") or extracted_bio or og_desc
 
     return {
         "status": "ok",
         "message": "LinkedIn profile details extracted successfully.",
         "linkedin_url": normalized_url,
         "name": extracted_name,
-        "city": extracted_city,
+        "city": resolved_city,
         "avatar_url": extracted_avatar,
-        "bio": extracted_bio or og_desc,
-        "linkedin_headline": extracted_headline or parsed.get("linkedin_headline"),
-        "company": extracted_company or parsed.get("company"),
-        "job_role": extracted_role or parsed.get("job_role"),
+        "bio": resolved_bio,
+        "linkedin_headline": (parsed.get("linkedin_headline") if fallback_clean else None) or extracted_headline or parsed.get("linkedin_headline"),
+        "company": resolved_company,
+        "job_role": resolved_role,
         "linkedin_skills": merged_skills,
-        "linkedin_experience_summary": parsed.get("linkedin_experience_summary") or extracted_bio,
+        "linkedin_experience_summary": resolved_bio,
         "extracted_gmail": extracted_gmail,
     }
+
+
+fetch_linkedin_profile = fetch_and_parse_linkedin
 
 
 def sync_linkedin_to_profile(

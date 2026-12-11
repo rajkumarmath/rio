@@ -231,7 +231,7 @@ def initiate_alumni_claim(
     if alumnus.is_claimed:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="This profile has already been claimed. Please use Sign In or Forgot Password."
+            detail="This SRN profile is already claimed. Please sign in or use Forgot Password."
         )
 
     if not alumnus.dob or alumnus.dob != parsed_dob:
@@ -275,6 +275,7 @@ def initiate_alumni_claim(
 
 
 @router.post("/claim/verify")
+@router.post("/claim/complete", include_in_schema=False)
 def verify_alumni_claim(
     payload: ClaimVerifyRequest,
     db: Session = Depends(get_db)
@@ -313,8 +314,7 @@ def verify_alumni_claim(
 
     alumnus.password_hash = get_password_hash(password)
     alumnus.is_claimed = True
-    if alumnus.personal_email and alumnus.personal_email.strip():
-        alumnus.show_personal_email = True
+    alumnus.show_personal_email = True
     alumnus.claim_otp_hash = None
     alumnus.claim_otp_expires_at = None
     db.commit()
@@ -326,10 +326,11 @@ def verify_alumni_claim(
         "token_type": "bearer",
         "alumni_id": alumnus.id,
         "srn": alumnus.srn,
+        "is_claimed": bool(alumnus.is_claimed),
         "name": alumnus.name or f"{alumnus.first_name} {alumnus.last_name}".strip(),
         "first_name": alumnus.first_name,
         "last_name": alumnus.last_name,
-        "email": alumnus.reva_email or alumnus.email,
+        "email": alumnus.personal_email or alumnus.reva_email or alumnus.email,
     }
 
 

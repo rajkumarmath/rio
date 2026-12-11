@@ -567,7 +567,8 @@ def test_outlook_otp_selection_contact_gmail_and_avatar_visibility(db_session):
     assert pub_hidden["avatar_url"] is None
     assert "personal_email" not in pub_hidden
 
-    # When show_personal_email is True, public exposes contact_gmail (still not personal_email key)
+    # When claimed and show_personal_email is True, public exposes contact_gmail (still not personal_email key)
+    alumnus.is_claimed = True
     alumnus.show_personal_email = True
     alumnus.personal_email = None
     parsed = parse_linkedin_text("Software Engineer at Capgemini | Python | Reach me at asha.work@gmail.com")
@@ -583,3 +584,77 @@ def test_outlook_otp_selection_contact_gmail_and_avatar_visibility(db_session):
     auth_shown = AlumniAuthenticatedOut.model_validate(alumnus).model_dump()
     assert auth_shown["personal_email"] == "asha.work@gmail.com"
     assert auth_shown["contact_gmail"] == "asha.work@gmail.com"
+    assert auth_shown["contact_email"] == "asha.work@gmail.com"
+
+
+def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
+    """Verify claimed state persistence, contact_email rules, and LinkedIn search index parser."""
+    from datetime import date
+    from fastapi import HTTPException
+    from app.models import AlumniProfile
+    from app.core.security import get_password_hash
+    from app.schemas.alumni import AlumniPublicOut
+    from app.api.endpoints.auth import (
+        initiate_alumni_claim,
+        verify_alumni_claim,
+        ClaimInitiateRequest,
+        ClaimVerifyRequest,
+    )
+    from app.services.profile_enrichment import (
+        _parse_linkedin_title_string,
+        _extract_city_from_snippet,
+    )
+
+    rec = AlumniProfile(
+        srn="R23EH072",
+        first_name="Meghana",
+        last_name="U",
+        email="r23eh072@reva.edu.in",
+        reva_email="r23eh072@reva.edu.in",
+        dob=date(2004, 4, 15),
+        program="AIML",
+        section="A",
+        batch_year=2026,
+        is_claimed=False,
+        claim_otp_hash=get_password_hash("445566"),
+    )
+    from datetime import datetime, timedelta, timezone
+    rec.claim_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
+    db_session.add(rec)
+    db_session.commit()
+    db_session.refresh(rec)
+
+    # Unclaimed public view hides contact_email
+    pub_unclaimed = AlumniPublicOut.model_validate(rec).model_dump()
+    assert pub_unclaimed["is_claimed"] is False
+    assert pub_unclaimed["contact_email"] is None
+
+    # Verify claim persists permanently & defaults show_personal_email=True
+    res = verify_alumni_claim(ClaimVerifyRequest(srn="R23EH072", otp="445566", password="StrongPassword1!"), db=db_session)
+    assert res["is_claimed"] is True
+    db_session.refresh(rec)
+    assert rec.is_claimed is True
+    assert rec.show_personal_email is True
+    assert rec.claim_otp_hash is None
+
+    # Public view now shows is_claimed=True and contact_email (falls back to reva_email)
+    pub_claimed = AlumniPublicOut.model_validate(rec).model_dump()
+    assert pub_claimed["is_claimed"] is True
+    assert pub_claimed["contact_email"] == "r23eh072@reva.edu.in"
+    assert "reva_email" not in pub_claimed
+    assert "personal_email" not in pub_claimed
+
+    # Re-claiming claimed SRN raises 400
+    reclaim_blocked = False
+    try:
+        initiate_alumni_claim(ClaimInitiateRequest(srn="R23EH072", dob="2004-04-15"), db=db_session)
+    except HTTPException as exc:
+        reclaim_blocked = (exc.status_code == 400 and "already claimed" in exc.detail)
+    assert reclaim_blocked
+
+    # LinkedIn title/snippet parser
+    parsed_title = _parse_linkedin_title_string("Meghana U - Software Engineer - METTLER TOLEDO | LinkedIn")
+    assert parsed_title["name"] == "Meghana U"
+    assert parsed_title["job_role"] == "Software Engineer"
+    assert parsed_title["company"] == "METTLER TOLEDO"
+    assert _extract_city_from_snippet("Bengaluru, Karnataka, India • Software Engineer") == "Bengaluru"

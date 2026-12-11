@@ -96,6 +96,7 @@ export interface Alumni {
   linkedin_skills?: string[];
   linkedin_experience_summary?: string | null;
   linkedin_last_synced_at?: string | null;
+  contact_email?: string | null;
   contact_gmail?: string | null;
 
   // Present only on authenticated / self / admin responses

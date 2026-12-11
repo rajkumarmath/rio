@@ -1,6 +1,7 @@
 "use server";
 
 import { cookies } from "next/headers";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ReferralPost } from "@/lib/api";
 
@@ -179,6 +180,9 @@ export async function verifyClaimAction(
       }).catch(() => null);
     }
 
+    revalidatePath("/alumni");
+    revalidatePath(`/alumni/${data.alumni_id}`);
+    revalidatePath("/");
     targetUrl = `/alumni/${data.alumni_id}/edit?claimed=1`;
   } catch (err: unknown) {
     if (err instanceof Error && err.message.includes("NEXT_REDIRECT")) throw err;
@@ -348,10 +352,20 @@ export async function bulkDeleteAllAlumniAction(confirmPhrase: string): Promise<
   }
 }
 
-export async function logoutAlumni() {
+export async function logoutAlumni(redirectTo: string = "/signin") {
   const cookieStore = await cookies();
   cookieStore.delete("alumni_session");
-  redirect("/signin");
+  revalidatePath("/alumni");
+  revalidatePath("/");
+  redirect(redirectTo);
+}
+
+export async function logoutAlumniAsVisitorAction() {
+  const cookieStore = await cookies();
+  cookieStore.delete("alumni_session");
+  revalidatePath("/alumni");
+  revalidatePath("/");
+  redirect("/alumni");
 }
 
 export async function getAlumniSession(): Promise<AlumniSessionData | null> {
@@ -432,6 +446,8 @@ export async function updateAlumniProfileAction(
     if (!res.ok) {
       return { error: resData.detail || "Failed to update profile." };
     }
+    revalidatePath("/alumni");
+    revalidatePath(`/alumni/${alumniId}`);
     return { success: true, data: resData };
   } catch {
     return { error: "Network error during profile update." };
@@ -580,6 +596,11 @@ export async function fetchAlumniLinkedInAction(
   status?: string;
   message?: string;
   linkedin_url?: string;
+  job_role?: string | null;
+  company?: string | null;
+  city?: string | null;
+  bio?: string | null;
+  personal_email?: string | null;
   extracted_gmail?: string | null;
   profile?: unknown;
   error?: string;

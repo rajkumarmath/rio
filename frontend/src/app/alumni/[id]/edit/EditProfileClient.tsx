@@ -246,6 +246,11 @@ export default function EditProfileClient({
     if (res.profile) {
       const updated = res.profile as Alumni;
       hydrateFromProfile(updated);
+      if (res.job_role) setJobRole(res.job_role);
+      if (res.company) setCompany(res.company);
+      if (res.city) setCity(res.city);
+      if (res.bio) setBio(res.bio);
+      if (res.personal_email) setPersonalEmail(res.personal_email);
       const skillCount = (updated.linkedin_skills || []).length;
       const gmailNote = res.extracted_gmail ? `, Gmail extracted: ${res.extracted_gmail}` : "";
       setSyncNotice(

@@ -9,6 +9,7 @@ export default async function NavbarAuth() {
   if (alumniSession) {
     userBadge = {
       role: "alumni",
+      alumniId: alumniSession.alumni_id,
       label: alumniSession.srn || alumniSession.first_name || "My Profile",
       href: `/alumni/${alumniSession.alumni_id}`,
     };

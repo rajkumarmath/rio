@@ -157,8 +157,9 @@ export default async function AlumniDirectory({
                   const claimHref = alumnus.srn
                     ? `/claim-profile?srn=${encodeURIComponent(alumnus.srn)}`
                     : "/claim-profile";
-                  const gmailUrl = alumnus.contact_gmail
-                    ? buildGmailComposeUrl(alumnus.contact_gmail, displayName)
+                  const contactEmail = alumnus.contact_email || alumnus.contact_gmail;
+                  const gmailUrl = contactEmail
+                    ? buildGmailComposeUrl(contactEmail, displayName)
                     : null;
 
                   return (
@@ -346,11 +347,12 @@ export default async function AlumniDirectory({
                             )}
                           </div>
 
-                          {/* Tech Stack, Mentorship & GitHub Snapshot Row */}
+                          {/* Tech Stack, Mentorship & Social / Gmail Snapshot Row */}
                           {(techChips.length > 0 ||
-                            alumnus.github_repos_count !== null && alumnus.github_repos_count !== undefined ||
+                            (alumnus.github_repos_count !== null && alumnus.github_repos_count !== undefined) ||
                             alumnus.linkedin_url ||
-                            alumnus.github_url) && (
+                            alumnus.github_url ||
+                            gmailUrl) && (
                             <div className="flex items-center justify-between gap-xs mt-sm" style={{ flexWrap: "wrap" }}>
                               <div className="flex items-center gap-xs" style={{ flexWrap: "wrap" }}>
                                 {alumnus.github_repos_count !== null && alumnus.github_repos_count !== undefined && (
@@ -379,6 +381,33 @@ export default async function AlumniDirectory({
                               </div>
 
                               <div className="flex items-center gap-xs">
+                                {gmailUrl && (
+                                  <a
+                                    href={gmailUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={`Connect via Gmail (${contactEmail})`}
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "4px",
+                                      height: "28px",
+                                      padding: "0 0.5rem",
+                                      borderRadius: "6px",
+                                      background: "#fff7ed",
+                                      border: "1px solid #fed7aa",
+                                      color: "#c2410c",
+                                      fontSize: "0.72rem",
+                                      fontWeight: 700,
+                                    }}
+                                  >
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                                      <rect x="2" y="4" width="20" height="16" rx="2" />
+                                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+                                    </svg>
+                                    <span>Gmail</span>
+                                  </a>
+                                )}
                                 {alumnus.linkedin_url && (
                                   <a
                                     href={alumnus.linkedin_url}
@@ -445,7 +474,7 @@ export default async function AlumniDirectory({
                               <span
                                 style={{
                                   marginLeft: "4px",
-                                  padding: "0.12rem 0.45rem",
+                                  padding: "0.12rem 0.48rem",
                                   borderRadius: "4px",
                                   background: "#fef3c7",
                                   border: "1px solid #fde68a",
@@ -454,35 +483,12 @@ export default async function AlumniDirectory({
                                   fontWeight: 700,
                                 }}
                               >
-                                Claimed
+                                &check; Claimed
                               </span>
                             )}
                           </div>
 
                           <div className="flex items-center gap-xs" style={{ flexWrap: "wrap" }}>
-                            {gmailUrl && (
-                              <a
-                                href={gmailUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs font-semibold"
-                                style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px",
-                                  padding: "0.35rem 0.65rem",
-                                  borderRadius: "6px",
-                                  background: "#1e293b",
-                                  color: "#ffffff",
-                                }}
-                              >
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <rect x="2" y="4" width="20" height="16" rx="2" />
-                                  <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                                </svg>
-                                <span>Connect via Gmail</span>
-                              </a>
-                            )}
                             {!alumnus.is_claimed && (
                               <Link
                                 href={claimHref}

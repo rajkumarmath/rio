@@ -471,6 +471,11 @@ async def fetch_alumni_linkedin_profile(
         "status": "ok",
         "message": linkedin_data.get("message") or "LinkedIn data extracted successfully.",
         "linkedin_url": profile.linkedin_url,
+        "job_role": linkedin_data.get("job_role") or profile.job_role,
+        "company": linkedin_data.get("company") or profile.company,
+        "city": linkedin_data.get("city") or profile.city,
+        "bio": linkedin_data.get("bio") or profile.bio,
+        "personal_email": linkedin_data.get("extracted_gmail") or profile.personal_email,
         "extracted_gmail": linkedin_data.get("extracted_gmail"),
         "profile": AlumniPrivateSelfOut.model_validate(profile).model_dump(),
     }

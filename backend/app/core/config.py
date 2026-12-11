@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     # Optional GitHub & LinkedIn Enrichment / OAuth
     GITHUB_TOKEN: Optional[str] = None
     PROXYCURL_API_KEY: Optional[str] = None
+    SERPAPI_KEY: Optional[str] = None
     LINKEDIN_CLIENT_ID: Optional[str] = None
     LINKEDIN_CLIENT_SECRET: Optional[str] = None
     LINKEDIN_REDIRECT_URI: Optional[str] = None
