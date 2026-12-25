@@ -79,7 +79,6 @@ export default async function HomePage() {
     { label: "REVA University", description: "Official University Portal", url: "https://www.reva.edu.in" },
     { label: "REVA NEST", description: "Technology Business Incubator", url: "https://www.revanest.com" },
     { label: "RACE", description: "REVA Academy for Corporate Excellence", url: "https://race.reva.edu.in" },
-    { label: "REVA Online", description: "Online Degree & Executive Learning", url: "https://revaonline.in" },
   ];
 
   return (
