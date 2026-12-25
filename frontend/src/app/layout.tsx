@@ -8,9 +8,9 @@ import CookieConsentBanner from "@/components/CookieConsentBanner";
 import AnalyticsProvider from "@/components/AnalyticsProvider";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://alumni.reva.edu.in"),
+  metadataBase: new URL("https://rioweb-one.vercel.app"),
   title: {
-    default: "REVA AlumniSphere | Official Alumni Network of REVA University",
+    default: "REVA AlumniSphere | REVA University Alumni Network",
     template: "%s | REVA AlumniSphere",
   },
   description:
@@ -34,10 +34,10 @@ export const metadata: Metadata = {
     apple: "/logo.png",
   },
   openGraph: {
-    title: "REVA AlumniSphere - Official University Alumni Network",
+    title: "REVA AlumniSphere | REVA University Alumni Network",
     description:
       "Connect with verified graduates from REVA University. Explore placement analytics, mentorship, and referrals.",
-    url: "https://alumni.reva.edu.in",
+    url: "https://rioweb-one.vercel.app",
     siteName: "REVA AlumniSphere",
     images: [
       {
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "REVA AlumniSphere - Official University Alumni Network",
+    title: "REVA AlumniSphere | REVA University Alumni Network",
     description: "Connect with verified graduates from REVA University.",
     images: ["/reva_campus_main.jpg"],
   },

@@ -1,7 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getAnnouncements, AnnouncementPaginatedResponse } from "@/lib/api";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Campus Announcements",
+  description:
+    "Read official REVA University announcements, alumni reunion updates, mentorship drives, and campus news.",
+  openGraph: {
+    title: "Campus Announcements | REVA AlumniSphere",
+    description:
+      "Read official REVA University announcements, alumni reunion updates, mentorship drives, and campus news.",
+    url: "https://rioweb-one.vercel.app/announcements",
+    siteName: "REVA AlumniSphere",
+    type: "website",
+  },
+};
 
 export default async function AnnouncementsPage({
   searchParams,

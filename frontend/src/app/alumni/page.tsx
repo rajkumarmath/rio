@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getAlumni, AlumniPaginatedResponse, getAlumniAvatarUrl, buildGmailComposeUrl } from "@/lib/api";
 import { getActiveAuthToken } from "@/app/actions";
@@ -5,6 +6,20 @@ import PaginationBar from "@/components/PaginationBar";
 import SearchForm from "./SearchForm";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Alumni Directory",
+  description:
+    "Browse and search verified REVA University graduates by batch, program, company, city, and mentorship availability.",
+  openGraph: {
+    title: "Alumni Directory | REVA AlumniSphere",
+    description:
+      "Browse and search verified REVA University graduates by batch, program, company, city, and mentorship availability.",
+    url: "https://rioweb-one.vercel.app/alumni",
+    siteName: "REVA AlumniSphere",
+    type: "website",
+  },
+};
 
 const VALID_LIMITS = [12, 24, 48, 96];
 
