@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getPlacementStats, PlacementStats } from "@/lib/api";
+import AnalyticsBreakdown from "./AnalyticsBreakdown";
 
 export const instant = false;
 
@@ -116,18 +117,32 @@ export default async function PlacementAnalyticsPage() {
               </div>
             </div>
 
-            <div
+            <Link
+              href={
+                stats.highest_lpa !== null
+                  ? `/directory?sort=package_desc&min_package=${encodeURIComponent(String(stats.highest_lpa))}`
+                  : "/directory?sort=package_desc"
+              }
               className="card"
-              style={{ background: "#ffffff", color: "#1e293b", border: "1px solid #e5e7eb", borderTop: "3px solid #e85d04", padding: "1.5rem" }}
+              style={{
+                display: "block",
+                background: "#ffffff",
+                color: "#1e293b",
+                border: "1px solid #e5e7eb",
+                borderTop: "3px solid #e85d04",
+                padding: "1.5rem",
+                cursor: "pointer",
+                textDecoration: "none",
+              }}
             >
               <div className="text-xs font-semibold" style={{ color: "#64748b" }}>HIGHEST PACKAGE</div>
               <div style={{ fontSize: "2.2rem", fontWeight: 700, color: "#d97706", marginTop: "0.35rem" }}>
                 {stats.highest_lpa !== null ? `${stats.highest_lpa} LPA` : "N/A"}
               </div>
-              <div className="text-xs mt-xs" style={{ color: "#64748b" }}>
-                Across verified offers
+              <div className="text-xs mt-xs font-semibold" style={{ color: "#e85d04" }}>
+                View Top Achiever in Directory &rarr;
               </div>
-            </div>
+            </Link>
           </div>
 
           {/* Program & Section Breakdown */}
@@ -136,43 +151,15 @@ export default async function PlacementAnalyticsPage() {
               className="card"
               style={{ background: "#ffffff", color: "#1e293b", border: "1px solid #e5e7eb", padding: "1.75rem" }}
             >
-              <h2 className="mb-md" style={{ fontSize: "1.25rem", color: "#1e293b" }}>
-                Program Breakdown
-              </h2>
-              {stats.by_program.length === 0 ? (
-                <p className="text-sm" style={{ color: "#64748b" }}>No program data available yet.</p>
-              ) : (
-                <div className="flex flex-col gap-md">
-                  {stats.by_program.map((prog) => (
-                    <div key={prog.program} style={{ padding: "1rem", background: "#f8f9fa", borderRadius: "6px", border: "1px solid #e5e7eb" }}>
-                      <div className="flex justify-between items-center mb-xs">
-                        <Link
-                          href={`/alumni?program=${encodeURIComponent(prog.program)}`}
-                          style={{ fontWeight: 700, color: "#e85d04" }}
-                        >
-                          {prog.program}
-                        </Link>
-                        <span className="text-xs font-semibold" style={{ color: "#334155" }}>
-                          {prog.placed} / {prog.total} placed ({prog.placement_percentage}%)
-                        </span>
-                      </div>
-                      <div style={{ height: "8px", background: "#e5e7eb", borderRadius: "4px", overflow: "hidden" }}>
-                        <div
-                          style={{
-                            width: `${Math.min(100, prog.placement_percentage)}%`,
-                            height: "100%",
-                            background: "#e85d04",
-                          }}
-                        />
-                      </div>
-                      <div className="flex justify-between text-xs mt-xs" style={{ color: "#64748b" }}>
-                        <span>Avg: {prog.average_lpa !== null ? `${prog.average_lpa} LPA` : "N/A"}</span>
-                        <span>Highest: {prog.highest_lpa !== null ? `${prog.highest_lpa} LPA` : "N/A"}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div className="flex justify-between items-center mb-md" style={{ flexWrap: "wrap", gap: "0.4rem" }}>
+                <h2 style={{ fontSize: "1.25rem", color: "#1e293b", margin: 0 }}>
+                  Program Breakdown
+                </h2>
+                <span className="text-xs" style={{ color: "#64748b" }}>
+                  Click a branch for Sections A, B, C
+                </span>
+              </div>
+              <AnalyticsBreakdown programs={stats.by_program} />
             </div>
 
             <div

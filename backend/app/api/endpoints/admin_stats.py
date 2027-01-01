@@ -1,3 +1,4 @@
+import re
 import statistics
 from collections import defaultdict
 from fastapi import APIRouter, Depends
@@ -9,6 +10,16 @@ from app.api.deps import get_current_admin
 
 router = APIRouter()
 public_stats_router = APIRouter()
+
+
+def _normalize_program_name(raw_prog: str | None, dept_code: str | None = None) -> str:
+    candidate = (raw_prog or dept_code or "Unassigned").strip()
+    compact = re.sub(r"[^A-Z0-9]", "", candidate.upper())
+    if compact == "AIDS":
+        return "AI&DS"
+    if compact == "AIML":
+        return "AIML"
+    return candidate
 
 
 @router.get("/")
@@ -39,16 +50,36 @@ def _compute_placement_stats(db: Session):
     median_lpa = round(statistics.median(packages), 2) if packages else None
     highest_lpa = round(max(packages), 2) if packages else None
 
-    # Breakdown by Program (AIML vs AI&DS, etc.)
+    # Breakdown by Program (AIML, AI&DS / AIDS, etc.) including per-branch Sections A, B, C
     prog_groups = defaultdict(list)
     for a in alumni:
-        prog_key = (a.program or (a.department.code if a.department else None) or "Unassigned").strip()
+        dept_code = a.department.code if a.department else None
+        prog_key = _normalize_program_name(a.program, dept_code)
         prog_groups[prog_key].append(a)
 
     by_program = []
     for prog, members in sorted(prog_groups.items()):
         prog_placed = [m for m in members if m.company and m.company.strip()]
         prog_pkgs = [float(m.package_lpa) for m in prog_placed if m.package_lpa is not None and m.package_lpa > 0]
+
+        branch_sec_groups = defaultdict(list)
+        for m in members:
+            sec_label = (m.section or "Unassigned").strip().upper()
+            branch_sec_groups[sec_label].append(m)
+
+        branch_sections = []
+        for sec_label, sec_members in sorted(branch_sec_groups.items()):
+            sec_placed_list = [sm for sm in sec_members if sm.company and sm.company.strip()]
+            sec_pkgs = [float(sm.package_lpa) for sm in sec_placed_list if sm.package_lpa is not None and sm.package_lpa > 0]
+            branch_sections.append({
+                "section": sec_label,
+                "total": len(sec_members),
+                "placed": len(sec_placed_list),
+                "placement_percentage": round((len(sec_placed_list) / len(sec_members)) * 100, 1) if sec_members else 0.0,
+                "average_lpa": round(sum(sec_pkgs) / len(sec_pkgs), 2) if sec_pkgs else None,
+                "highest_lpa": round(max(sec_pkgs), 2) if sec_pkgs else None,
+            })
+
         by_program.append({
             "program": prog,
             "total": len(members),
@@ -56,6 +87,7 @@ def _compute_placement_stats(db: Session):
             "placement_percentage": round((len(prog_placed) / len(members)) * 100, 1) if members else 0.0,
             "average_lpa": round(sum(prog_pkgs) / len(prog_pkgs), 2) if prog_pkgs else None,
             "highest_lpa": round(max(prog_pkgs), 2) if prog_pkgs else None,
+            "sections": branch_sections,
         })
 
     # Breakdown by Section (A, B, C, etc.)

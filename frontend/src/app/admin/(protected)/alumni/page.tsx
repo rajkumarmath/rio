@@ -16,8 +16,8 @@ export default async function AdminAlumniList({
 }) {
   const sp = await searchParams;
   const page = typeof sp.page === "string" ? Math.max(1, parseInt(sp.page, 10) || 1) : 1;
-  const rawLimit = typeof sp.limit === "string" ? parseInt(sp.limit, 10) : 10;
-  const limit = VALID_ADMIN_LIMITS.includes(rawLimit) ? rawLimit : 10;
+  const rawLimit = typeof sp.limit === "string" ? parseInt(sp.limit, 10) : 25;
+  const limit = VALID_ADMIN_LIMITS.includes(rawLimit) ? rawLimit : 25;
 
   const search = typeof sp.search === "string" ? sp.search : typeof sp.q === "string" ? sp.q : "";
   const program = typeof sp.program === "string" ? sp.program : "all";

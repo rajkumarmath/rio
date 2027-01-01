@@ -114,3 +114,38 @@ class AlumniAdminPaginatedResponse(BaseModel):
     total_pages: int
     pages: int
     model_config = {"from_attributes": True}
+
+
+class AlumniAdminListItem(BaseModel):
+    id: int
+    srn: Optional[str] = None
+    name: Optional[str] = None
+    first_name: str
+    last_name: str
+    section: Optional[str] = None
+    program: Optional[str] = None
+    batch_year: Optional[int] = None
+    email: str
+    reva_email: Optional[str] = None
+    personal_email: Optional[str] = None
+    phone: Optional[str] = None
+    contact_no: Optional[str] = None
+    company: Optional[str] = None
+    job_role: Optional[str] = None
+    package_lpa: Optional[float] = None
+    city: Optional[str] = None
+    is_claimed: bool = False
+    open_to_mentor: bool = False
+    has_avatar: bool = False
+    model_config = {"from_attributes": True}
+
+
+class AlumniAdminListPaginatedResponse(BaseModel):
+    items: List[AlumniAdminListItem]
+    total: int
+    page: int
+    limit: int
+    size: int
+    total_pages: int
+    pages: int
+    model_config = {"from_attributes": True}

@@ -1,7 +1,7 @@
 import math
 from fastapi import APIRouter, Depends, Query, HTTPException, status, Body
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 from sqlalchemy import or_, func
 from typing import Optional
 
@@ -13,7 +13,13 @@ from app.models import (
     EmploymentHistory,
     EducationHistory,
 )
-from app.schemas.admin_alumni import AlumniAdminPaginatedResponse, AlumniAdminResponse, AlumniCreateUpdate
+from app.schemas.admin_alumni import (
+    AlumniAdminPaginatedResponse,
+    AlumniAdminListPaginatedResponse,
+    AlumniAdminListItem,
+    AlumniAdminResponse,
+    AlumniCreateUpdate,
+)
 from app.schemas.alumni import LinkedInSyncRequest
 from app.api.deps import get_current_admin
 from app.services.profile_enrichment import (
@@ -30,7 +36,7 @@ class BulkDeleteRequest(BaseModel):
     confirm_phrase: str
 
 
-@router.get("/", response_model=AlumniAdminPaginatedResponse)
+@router.get("/", response_model=AlumniAdminListPaginatedResponse)
 def list_alumni_admin(
     page: int = Query(1, ge=1),
     limit: Optional[int] = Query(None, ge=1, le=200),
@@ -44,7 +50,7 @@ def list_alumni_admin(
     db: Session = Depends(get_db),
     admin: AdministrativeUser = Depends(get_current_admin),
 ):
-    effective_limit = limit if limit is not None else (size if size is not None else 10)
+    effective_limit = limit if isinstance(limit, int) else (size if isinstance(size, int) else 25)
     search_term = (search or q or "").strip()
 
     query = db.query(AlumniProfile)
@@ -66,7 +72,16 @@ def list_alumni_admin(
         )
 
     if program and program.strip() and program.strip().lower() != "all":
-        query = query.filter(AlumniProfile.program.ilike(f"%{program.strip()}%"))
+        prog_clean = program.strip()
+        if prog_clean.upper() in ("AIDS", "AI&DS"):
+            query = query.filter(
+                or_(
+                    AlumniProfile.program.ilike("%AI&DS%"),
+                    AlumniProfile.program.ilike("%AIDS%"),
+                )
+            )
+        else:
+            query = query.filter(AlumniProfile.program.ilike(f"%{prog_clean}%"))
 
     if section and section.strip() and section.strip().lower() != "all":
         query = query.filter(func.upper(AlumniProfile.section) == section.strip().upper())
@@ -89,9 +104,64 @@ def list_alumni_admin(
     pages = math.ceil(total / effective_limit) if total > 0 else 0
 
     offset = (page - 1) * effective_limit
-    items = query.order_by(AlumniProfile.id.desc()).offset(offset).limit(effective_limit).all()
+    # Select only lightweight scalar columns (omit Base64 avatar blobs and avoid N+1 relationship loads)
+    rows = (
+        query.options(
+            load_only(
+                AlumniProfile.id,
+                AlumniProfile.srn,
+                AlumniProfile.name,
+                AlumniProfile.first_name,
+                AlumniProfile.last_name,
+                AlumniProfile.section,
+                AlumniProfile.program,
+                AlumniProfile.batch_year,
+                AlumniProfile.email,
+                AlumniProfile.reva_email,
+                AlumniProfile.personal_email,
+                AlumniProfile.phone,
+                AlumniProfile.contact_no,
+                AlumniProfile.company,
+                AlumniProfile.job_role,
+                AlumniProfile.package_lpa,
+                AlumniProfile.city,
+                AlumniProfile.is_claimed,
+                AlumniProfile.open_to_mentor,
+            )
+        )
+        .order_by(AlumniProfile.id.desc())
+        .offset(offset)
+        .limit(effective_limit)
+        .all()
+    )
 
-    return AlumniAdminPaginatedResponse(
+    items = [
+        AlumniAdminListItem(
+            id=r.id,
+            srn=r.srn,
+            name=r.name,
+            first_name=r.first_name,
+            last_name=r.last_name,
+            section=r.section,
+            program=r.program,
+            batch_year=r.batch_year,
+            email=r.email,
+            reva_email=r.reva_email,
+            personal_email=r.personal_email,
+            phone=r.phone,
+            contact_no=r.contact_no,
+            company=r.company,
+            job_role=r.job_role,
+            package_lpa=r.package_lpa,
+            city=r.city,
+            is_claimed=bool(r.is_claimed),
+            open_to_mentor=bool(r.open_to_mentor),
+            has_avatar=False,
+        )
+        for r in rows
+    ]
+
+    return AlumniAdminListPaginatedResponse(
         items=items,
         total=total,
         page=page,

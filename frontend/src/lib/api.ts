@@ -191,6 +191,8 @@ export interface AlumniQueryParams {
   open_to_mentor?: boolean;
   topic?: string;
   is_claimed?: boolean;
+  min_package?: number | string;
+  sort?: string;
 }
 
 export async function getAlumni(
@@ -220,6 +222,15 @@ export async function getAlumniProfile(id: number, authToken?: string): Promise<
 }
 
 // --- Placement Analytics API ---
+export interface ProgramSectionStat {
+  section: string;
+  total: number;
+  placed: number;
+  placement_percentage: number;
+  average_lpa: number | null;
+  highest_lpa: number | null;
+}
+
 export interface ProgramPlacementStat {
   program: string;
   total: number;
@@ -227,6 +238,7 @@ export interface ProgramPlacementStat {
   placement_percentage: number;
   average_lpa: number | null;
   highest_lpa: number | null;
+  sections?: ProgramSectionStat[];
 }
 
 export interface SectionPlacementStat {

@@ -100,7 +100,7 @@ export default async function AlumniProfilePage({ params }: { params: Promise<{ 
                   </span>
                 )}
                 {profile.is_claimed && (
-                  <span className="badge-claimed">&check; Claimed</span>
+                  <span className="badge-claimed">✓ Claimed</span>
                 )}
                 {mentorActive && (
                   <span

@@ -2,10 +2,11 @@ import base64
 import io
 import math
 import os
+import re
 from fastapi import APIRouter, Depends, Query, HTTPException, status, UploadFile, File
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import or_, func
+from sqlalchemy import or_, func, desc
 from typing import Optional, Dict, Any
 
 from app.database import get_db
@@ -53,12 +54,15 @@ def list_alumni(
     open_to_mentor: Optional[bool] = None,
     topic: Optional[str] = None,
     is_claimed: Optional[bool] = None,
+    min_package: Optional[float] = Query(None, ge=0),
+    sort: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ):
     effective_size = limit if limit is not None else (size if size is not None else 20)
     search_term = (search or q or "").strip()
     mentor_filter = open_to_mentor if open_to_mentor is not None else is_mentor
+    sort_mode = (sort or "").strip().lower()
 
     query = db.query(AlumniProfile).options(
         joinedload(AlumniProfile.department),
@@ -81,14 +85,26 @@ def list_alumni(
         )
 
     if program:
-        prog_pattern = f"%{program.strip()}%"
-        query = query.outerjoin(AlumniProfile.department).filter(
-            or_(
-                AlumniProfile.program.ilike(prog_pattern),
-                Department.name.ilike(prog_pattern),
-                Department.code.ilike(prog_pattern),
+        prog_clean = program.strip()
+        prog_compact = re.sub(r"[^A-Z0-9]", "", prog_clean.upper())
+        if prog_compact == "AIDS":
+            query = query.outerjoin(AlumniProfile.department).filter(
+                or_(
+                    AlumniProfile.program.ilike("%AI&DS%"),
+                    AlumniProfile.program.ilike("%AIDS%"),
+                    Department.name.ilike("%AI&DS%"),
+                    Department.code.ilike("%AIDS%"),
+                )
             )
-        )
+        else:
+            prog_pattern = f"%{prog_clean}%"
+            query = query.outerjoin(AlumniProfile.department).filter(
+                or_(
+                    AlumniProfile.program.ilike(prog_pattern),
+                    Department.name.ilike(prog_pattern),
+                    Department.code.ilike(prog_pattern),
+                )
+            )
     elif department:
         dept_pattern = f"%{department.strip()}%"
         query = query.join(AlumniProfile.department).filter(
@@ -157,10 +173,22 @@ def list_alumni(
             )
         )
 
+    if isinstance(min_package, (int, float)):
+        query = query.filter(
+            AlumniProfile.package_lpa.isnot(None),
+            AlumniProfile.package_lpa >= float(min_package),
+        )
+
+    order_clauses = (
+        [AlumniProfile.package_lpa.desc().nulls_last(), AlumniProfile.id.desc()]
+        if sort_mode == "package_desc"
+        else [AlumniProfile.id.desc()]
+    )
+
     # Topic filtering on JSON array (handled cross-dialect cleanly for SQLite & PostgreSQL)
     if topic and topic.strip():
         target_topic = topic.strip().lower()
-        all_candidates = query.order_by(AlumniProfile.id.desc()).all()
+        all_candidates = query.order_by(*order_clauses).all()
         filtered = [
             a for a in all_candidates
             if a.mentorship_topics and any(target_topic in str(t).lower() for t in a.mentorship_topics)
@@ -173,7 +201,7 @@ def list_alumni(
         total = query.count()
         pages = math.ceil(total / effective_size) if total > 0 else 0
         offset = (page - 1) * effective_size
-        items = query.order_by(AlumniProfile.id.desc()).offset(offset).limit(effective_size).all()
+        items = query.order_by(*order_clauses).offset(offset).limit(effective_size).all()
 
     schema_cls = AlumniAuthenticatedOut if current_user is not None else AlumniPublicOut
     serialized_items = [schema_cls.model_validate(item) for item in items]

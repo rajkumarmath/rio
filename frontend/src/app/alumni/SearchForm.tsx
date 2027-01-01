@@ -136,6 +136,16 @@ export default function SearchForm({
         </select>
       </div>
 
+      <div>
+        <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
+          Sort Order
+        </label>
+        <select name="sort" defaultValue={getVal("sort")} className="input-field">
+          <option value="">Newest First</option>
+          <option value="package_desc">Highest Package First</option>
+        </select>
+      </div>
+
       <div style={{ marginTop: "0.25rem" }}>
         <label className="flex items-center gap-xs text-sm font-semibold" style={{ cursor: "pointer", color: "#f8fafc" }}>
           <input

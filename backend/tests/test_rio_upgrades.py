@@ -961,3 +961,38 @@ def test_helpdesk_inquiry_lifecycle(db_session):
 
     delete_helpdesk_inquiry_admin(inquiry_id=created.id, db=db_session, admin=admin)
     assert db_session.query(HelpdeskInquiry).filter(HelpdeskInquiry.id == created.id).first() is None
+
+
+def test_analytics_branch_sections_directory_package_sort_and_fast_admin_list(db_session):
+    """Verify AIDS/AI&DS section drilldown stats, directory package_desc/min_package sort, and lightweight admin pagination."""
+    from app.models import AlumniProfile, AdministrativeUser
+    from app.api.endpoints.admin_stats import _compute_placement_stats
+    from app.api.endpoints.alumni import list_alumni
+    from app.api.endpoints.admin_alumni import list_alumni_admin
+
+    admin = db_session.query(AdministrativeUser).first()
+    samples = [
+        AlumniProfile(srn="R22EN001", first_name="A", last_name="One", email="a1@reva.edu.in", program="AI&DS", section="A", batch_year=2026, company="Sandisk", package_lpa=15.0, show_package=True),
+        AlumniProfile(srn="R22EN002", first_name="B", last_name="Two", email="b2@reva.edu.in", program="AIDS", section="B", batch_year=2026, company="Ivanti", package_lpa=12.0, show_package=True),
+        AlumniProfile(srn="R22EN003", first_name="C", last_name="Three", email="c3@reva.edu.in", program="AI&DS", section="C", batch_year=2026, company="Aptean", package_lpa=8.0, show_package=True),
+    ]
+    for s in samples:
+        db_session.add(s)
+    db_session.commit()
+
+    stats = _compute_placement_stats(db_session)
+    aids_entry = next((p for p in stats["by_program"] if p["program"] == "AI&DS"), None)
+    assert aids_entry is not None
+    assert [sec["section"] for sec in aids_entry["sections"]] == ["A", "B", "C"]
+
+    sorted_res = list_alumni(page=1, limit=12, sort="package_desc", min_package=15.0, db=db_session, current_user=None)
+    assert sorted_res.total >= 1
+    assert sorted_res.items[0].srn == "R22EN001"
+
+    aids_dir = list_alumni(page=1, limit=12, program="AIDS", min_package=None, db=db_session, current_user=None)
+    aids_srns = {item.srn for item in aids_dir.items}
+    assert {"R22EN001", "R22EN002", "R22EN003"}.issubset(aids_srns)
+
+    admin_list = list_alumni_admin(page=1, limit=None, db=db_session, admin=admin)
+    assert admin_list.limit == 25
+    assert not hasattr(admin_list.items[0], "avatar_url")

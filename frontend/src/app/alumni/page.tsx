@@ -42,6 +42,8 @@ export default async function AlumniDirectory({
   const designation = typeof sp.designation === "string" ? sp.designation : "";
   const location = typeof sp.location === "string" ? sp.location : "";
   const topic = typeof sp.topic === "string" ? sp.topic : "";
+  const sort = typeof sp.sort === "string" ? sp.sort : "";
+  const min_package = typeof sp.min_package === "string" ? sp.min_package : "";
   const open_to_mentor =
     sp.open_to_mentor === "true" || sp.is_mentor === "true" ? true : undefined;
 
@@ -64,6 +66,8 @@ export default async function AlumniDirectory({
         designation,
         location,
         topic,
+        sort,
+        min_package,
         ...(open_to_mentor !== undefined ? { open_to_mentor } : {}),
       },
       authToken
@@ -82,6 +86,8 @@ export default async function AlumniDirectory({
     designation: designation || undefined,
     location: location || undefined,
     topic: topic || undefined,
+    sort: sort || undefined,
+    min_package: min_package || undefined,
     open_to_mentor: open_to_mentor ? "true" : undefined,
   };
 
@@ -105,6 +111,32 @@ export default async function AlumniDirectory({
           </Link>
         </div>
       </div>
+
+      {(sort === "package_desc" || min_package) && (
+        <div
+          className="card mb-md flex items-center justify-between"
+          style={{
+            padding: "0.85rem 1.25rem",
+            background: "#fff7ed",
+            border: "1px solid #fed7aa",
+            flexWrap: "wrap",
+            gap: "0.5rem",
+          }}
+        >
+          <span className="text-sm" style={{ color: "#1e293b" }}>
+            Showing highest placement package achievers first
+            {min_package ? (
+              <>
+                {" "}
+                (&ge; <strong style={{ color: "#c2410c" }}>{min_package} LPA</strong>)
+              </>
+            ) : null}
+          </span>
+          <Link href={`/alumni?limit=${limit}`} className="text-xs font-semibold" style={{ color: "#1e293b" }}>
+            Clear Package Sort &times;
+          </Link>
+        </div>
+      )}
 
       {company && (
         <div
@@ -151,7 +183,7 @@ export default async function AlumniDirectory({
           {data && data.items.length > 0 && (
             <>
               <div className="grid grid-cols-2 gap-md">
-                {data.items.map((alumnus) => {
+                {data.items.map((alumnus, idx) => {
                   const avatarUrl = getAlumniAvatarUrl(alumnus);
                   const displayName = alumnus.name || `${alumnus.first_name} ${alumnus.last_name}`.trim();
                   const currEmp = alumnus.employment_history?.[0];
@@ -485,6 +517,22 @@ export default async function AlumniDirectory({
                               <circle cx="12" cy="10" r="3"></circle>
                             </svg>
                             <span>{activeCity || "Bengaluru"}</span>
+                            {sort === "package_desc" && page === 1 && idx === 0 && (
+                              <span
+                                style={{
+                                  marginLeft: "4px",
+                                  padding: "0.12rem 0.48rem",
+                                  borderRadius: "4px",
+                                  background: "#fff7ed",
+                                  border: "1px solid #fdba74",
+                                  color: "#c2410c",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 700,
+                                }}
+                              >
+                                Top Package Offer
+                              </span>
+                            )}
                             {alumnus.is_claimed && (
                               <span
                                 style={{
@@ -498,7 +546,7 @@ export default async function AlumniDirectory({
                                   fontWeight: 700,
                                 }}
                               >
-                                &check; Claimed
+                                ✓ Claimed
                               </span>
                             )}
                           </div>

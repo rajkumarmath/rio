@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { bulkDeleteAllAlumniAction } from "@/app/actions";
@@ -25,6 +25,7 @@ export default function AdminAlumniControls({
   totalCount,
 }: AdminAlumniControlsProps) {
   const router = useRouter();
+  const [isNavigating, startTransition] = useTransition();
   const [search, setSearch] = useState(initialSearch);
   const [program, setProgram] = useState(initialProgram);
   const [section, setSection] = useState(initialSection);
@@ -61,7 +62,9 @@ export default function AdminAlumniControls({
     sp.set("limit", String(pageSize));
     sp.set("page", "1");
 
-    router.push(`/admin/alumni?${sp.toString()}`);
+    startTransition(() => {
+      router.push(`/admin/alumni?${sp.toString()}`);
+    });
   };
 
   // Debounced live search
@@ -101,7 +104,24 @@ export default function AdminAlumniControls({
       <div className="flex justify-between items-center mb-md" style={{ flexWrap: "wrap", gap: "0.75rem" }}>
         <div>
           <span className="badge-reva-navy mb-xs">DATABASE WORKSPACE</span>
-          <h1 style={{ fontSize: "1.9rem", marginTop: "0.25rem" }}>Manage Alumni ({totalCount})</h1>
+          <div className="flex items-center gap-sm" style={{ flexWrap: "wrap" }}>
+            <h1 style={{ fontSize: "1.9rem", marginTop: "0.25rem" }}>Manage Alumni ({totalCount})</h1>
+            {isNavigating && (
+              <span
+                style={{
+                  padding: "0.2rem 0.65rem",
+                  borderRadius: "4px",
+                  background: "#fff7ed",
+                  border: "1px solid #fed7aa",
+                  color: "#c2410c",
+                  fontSize: "0.75rem",
+                  fontWeight: 700,
+                }}
+              >
+                Loading records...
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-sm" style={{ flexWrap: "wrap" }}>

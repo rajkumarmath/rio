@@ -80,7 +80,7 @@ export async function getAdminStats(): Promise<AdminStatsResponse> {
 export async function getAdminAlumni(filters: AdminAlumniFilters = {}): Promise<AlumniPaginatedResponse> {
   const sp = new URLSearchParams();
   sp.set("page", String(filters.page || 1));
-  sp.set("limit", String(filters.limit || 10));
+  sp.set("limit", String(filters.limit || 25));
   if (filters.search) sp.set("search", filters.search);
   if (filters.program && filters.program !== "all") sp.set("program", filters.program);
   if (filters.section && filters.section !== "all") sp.set("section", filters.section);
