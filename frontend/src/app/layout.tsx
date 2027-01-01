@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     template: "%s | REVA University AlumniSphere",
   },
   description:
-    "Official global alumni platform of REVA University, Rukmini Knowledge Park, Bengaluru. Discover verified graduates, explore placement analytics, and connect with mentors.",
+    "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, and alumni mentors.",
   keywords: [
     "REVA University",
     "REVA Alumni",
