@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { loginAlumni, ActionState } from "@/app/actions";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function AlumniAuthGate({
   id,
@@ -92,12 +93,12 @@ export default function AlumniAuthGate({
             <label className="text-sm font-semibold mb-xs block" style={{ color: "#e2e8f0" }}>
               Password
             </label>
-            <input
-              type="password"
+            <PasswordInput
               name="password"
               required
               className="input-field"
               placeholder="Enter your claimed account password"
+              iconColor="#94a3b8"
               style={{
                 background: "#020617",
                 color: "#ffffff",

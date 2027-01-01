@@ -4,6 +4,7 @@ import { useState, useActionState, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { login, loginAlumni, ActionState } from "@/app/actions";
+import PasswordInput from "@/components/PasswordInput";
 
 type Role = "alumni" | "admin" | "faculty" | "student";
 
@@ -183,8 +184,7 @@ function SignInContent() {
                     Forgot Password?
                   </Link>
                 </div>
-                <input
-                  type="password"
+                <PasswordInput
                   name="password"
                   required
                   autoComplete="current-password"
@@ -282,8 +282,7 @@ function SignInContent() {
 
               <div>
                 <label className="text-sm font-semibold mb-xs block">Password</label>
-                <input
-                  type="password"
+                <PasswordInput
                   name="password"
                   required
                   autoComplete="current-password"

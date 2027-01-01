@@ -7,6 +7,7 @@ import {
   resetForgottenPasswordAction,
   ActionState,
 } from "@/app/actions";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function ForgotPasswordPage() {
   const [initState, initFormAction, isInitPending] = useActionState<ActionState | null, FormData>(
@@ -233,8 +234,7 @@ export default function ForgotPasswordPage() {
 
             <div>
               <label className="text-sm font-semibold mb-xs block">New Password (min 8 chars)</label>
-              <input
-                type="password"
+              <PasswordInput
                 name="new_password"
                 required
                 minLength={8}
@@ -247,8 +247,7 @@ export default function ForgotPasswordPage() {
 
             <div>
               <label className="text-sm font-semibold mb-xs block">Confirm New Password</label>
-              <input
-                type="password"
+              <PasswordInput
                 name="confirm_password"
                 required
                 minLength={8}

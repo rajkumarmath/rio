@@ -4,6 +4,7 @@ import { useState, useActionState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { initiateClaimAction, verifyClaimAction, ActionState } from "@/app/actions";
+import PasswordInput from "@/components/PasswordInput";
 
 export default function ClaimProfileClient() {
   const searchParams = useSearchParams();
@@ -294,8 +295,7 @@ export default function ClaimProfileClient() {
               <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 Create Account Password (min 8 characters)
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 name="password"
                 required
                 minLength={8}
@@ -310,8 +310,7 @@ export default function ClaimProfileClient() {
               <label className="text-sm font-semibold mb-xs block" style={{ color: "#1e293b" }}>
                 Confirm Password
               </label>
-              <input
-                type="password"
+              <PasswordInput
                 name="confirm_password"
                 required
                 minLength={8}

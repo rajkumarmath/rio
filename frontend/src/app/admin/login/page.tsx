@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { login } from "@/app/actions";
+import PasswordInput from "@/components/PasswordInput";
 
 const initialState = {
   error: null as string | null,
@@ -33,11 +34,10 @@ export default function AdminLogin() {
           </div>
           <div>
             <label className="font-semibold mb-xs" style={{ display: 'block' }}>Password</label>
-            <input 
-              type="password" 
-              name="password" 
-              className="input-field" 
-              required 
+            <PasswordInput
+              name="password"
+              className="input-field"
+              required
             />
           </div>
           
