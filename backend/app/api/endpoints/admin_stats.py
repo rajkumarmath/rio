@@ -1,11 +1,11 @@
 import re
 import statistics
 from collections import defaultdict
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models import AlumniProfile, Department, GraduationBatch, Announcement, AdministrativeUser
+from app.models import AlumniProfile, Department, GraduationBatch, Announcement, AdministrativeUser, AuditLog
 from app.api.deps import get_current_admin
 
 router = APIRouter()
@@ -140,8 +140,43 @@ def _compute_placement_stats(db: Session):
     }
 
 
+@router.get("/audit-logs")
+def list_audit_logs_admin(
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=200),
+    action: str | None = None,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
+    query = db.query(AuditLog)
+    if action and action.strip():
+        query = query.filter(AuditLog.action.ilike(f"%{action.strip()}%"))
+    total = query.count()
+    offset = (page - 1) * limit
+    rows = query.order_by(AuditLog.id.desc()).offset(offset).limit(limit).all()
+    return {
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "items": [
+            {
+                "id": r.id,
+                "actor_id": r.actor_id,
+                "actor_role": r.actor_role,
+                "action": r.action,
+                "target_entity": r.target_entity or r.target_table,
+                "target_id": r.target_id,
+                "details": r.details_json or r.details,
+                "ip_address": r.ip_address,
+                "created_at": (r.created_at or r.timestamp).isoformat() if (r.created_at or r.timestamp) else None,
+            }
+            for r in rows
+        ],
+    }
+
+
 @router.get("/placements")
-def get_admin_placement_stats(db: Session = Depends(get_db)):
+def get_admin_placement_stats(db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
     return _compute_placement_stats(db)
 
 

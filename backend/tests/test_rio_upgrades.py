@@ -644,7 +644,7 @@ def test_outlook_otp_selection_contact_gmail_and_avatar_visibility(db_session):
 def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     """Verify claimed state persistence, contact_email rules, and LinkedIn search index parser."""
     from datetime import date
-    from fastapi import HTTPException
+    from fastapi import BackgroundTasks, HTTPException
     from starlette.requests import Request
     from app.models import AlumniProfile
     from app.core.security import get_password_hash
@@ -687,8 +687,14 @@ def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     mock_req = Request({"type": "http", "method": "POST", "path": "/api/auth/claim/verify", "headers": [], "client": ("127.0.0.1", 12345)})
 
     # Verify claim persists permanently & defaults show_personal_email=True
-    res = verify_alumni_claim(request=mock_req, payload=ClaimVerifyRequest(srn="R23EH072", otp="445566", password="StrongPassword1!"), db=db_session)
+    res = verify_alumni_claim(
+        request=mock_req,
+        payload=ClaimVerifyRequest(srn="R23EH072", otp="445566", password="StrongPassword1!"),
+        background_tasks=BackgroundTasks(),
+        db=db_session,
+    )
     assert res["is_claimed"] is True
+    assert "refresh_token" in res and res["refresh_token"]
     db_session.refresh(rec)
     assert rec.is_claimed is True
     assert rec.show_personal_email is True
@@ -704,7 +710,12 @@ def test_permanent_claimed_persistence_and_linkedin_index_parsing(db_session):
     # Re-claiming claimed SRN raises 400
     reclaim_blocked = False
     try:
-        initiate_alumni_claim(request=mock_req, payload=ClaimInitiateRequest(srn="R23EH072", dob="2004-04-15"), db=db_session)
+        initiate_alumni_claim(
+            request=mock_req,
+            payload=ClaimInitiateRequest(srn="R23EH072", dob="2004-04-15"),
+            background_tasks=BackgroundTasks(),
+            db=db_session,
+        )
     except HTTPException as exc:
         reclaim_blocked = (exc.status_code == 400 and "already claimed" in exc.detail)
     assert reclaim_blocked
@@ -724,6 +735,7 @@ def test_profile_update_empty_nullable_coercion(db_session):
     from app.schemas.alumni import AlumniProfileUpdate
     from app.api.endpoints.alumni import update_alumni_profile
 
+    mock_req = Request({"type": "http", "method": "PUT", "path": "/api/alumni/1", "headers": [], "client": ("127.0.0.1", 12345)})
     rec = db_session.query(AlumniProfile).filter(AlumniProfile.srn == "R23EH072").first()
     assert rec is not None
 
@@ -746,6 +758,7 @@ def test_profile_update_empty_nullable_coercion(db_session):
     assert payload.personal_email is None
 
     updated = update_alumni_profile(
+        request=mock_req,
         alumni_id=rec.id,
         data=payload,
         db=db_session,
@@ -916,6 +929,7 @@ def test_jwt_lifetimes_and_security_configuration():
 
 def test_helpdesk_inquiry_lifecycle(db_session):
     """Verify public inquiry submission and admin list/filter/patch/delete lifecycle."""
+    from fastapi import BackgroundTasks
     from starlette.requests import Request
     from app.models import AdministrativeUser, HelpdeskInquiry
     from app.schemas.cms import HelpdeskInquiryCreate, HelpdeskInquiryUpdate
@@ -938,6 +952,7 @@ def test_helpdesk_inquiry_lifecycle(db_session):
             topic="Profile Claim & OTP Support",
             message="Please correct my DOB in university records to 2004-06-12.",
         ),
+        background_tasks=BackgroundTasks(),
         db=db_session,
     )
     assert created.srn == "R22EA015"
@@ -996,3 +1011,114 @@ def test_analytics_branch_sections_directory_package_sort_and_fast_admin_list(db
     admin_list = list_alumni_admin(page=1, limit=None, db=db_session, admin=admin)
     assert admin_list.limit == 25
     assert not hasattr(admin_list.items[0], "avatar_url")
+
+
+def test_rbac_refresh_rotation_reuse_audit_webhook_and_ws(db_session, monkeypatch):
+    """Verify RBAC roles, refresh token rotation + reuse detection, audit logs, signed webhooks, and WS auth."""
+    import hashlib
+    import hmac
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from starlette.requests import Request
+    from app.models import AuditLog, RefreshToken
+    from app.api.deps import require_roles
+    from app.api.endpoints.auth import (
+        _create_token_pair,
+        rotate_refresh_token_endpoint,
+        revoke_refresh_token_endpoint,
+        RefreshTokenRequest,
+        LogoutRequest,
+    )
+    from app.api.endpoints.notifications import _authenticate_ws_token
+    from app.services import webhooks as wh
+    from app.core.security import create_access_token
+
+    # 1. Centralized RBAC checker for admin, alumni, student
+    admin_checker = require_roles("admin")
+    student_checker = require_roles("student")
+    assert admin_checker({"role": "admin", "user": object()})["role"] == "admin"
+    assert student_checker({"role": "student", "user": object()})["role"] == "student"
+
+    rbac_denied = False
+    try:
+        admin_checker({"role": "student", "user": object()})
+    except HTTPException as exc:
+        rbac_denied = exc.status_code == 403
+    assert rbac_denied
+
+    # 2. Refresh token rotation & reuse detection + audit log entry
+    mock_req = Request({"type": "http", "method": "POST", "path": "/api/auth/refresh", "headers": [], "client": ("127.0.0.1", 12345)})
+    acc1, rt1 = _create_token_pair(db_session, user_id="alumni:999", subject="alumni:999")
+    db_session.commit()
+    assert acc1 and rt1
+
+    rotated = rotate_refresh_token_endpoint(request=mock_req, payload=RefreshTokenRequest(refresh_token=rt1), db=db_session)
+    rt2 = rotated["refresh_token"]
+    assert rt2 != rt1
+
+    # Reusing revoked rt1 revokes rt2 as well and logs REFRESH_TOKEN_REUSE_DETECTED
+    reuse_blocked = False
+    try:
+        rotate_refresh_token_endpoint(request=mock_req, payload=RefreshTokenRequest(refresh_token=rt1), db=db_session)
+    except HTTPException as exc:
+        reuse_blocked = exc.status_code == 401 and "reuse detected" in exc.detail.lower()
+    assert reuse_blocked
+
+    active_remaining = (
+        db_session.query(RefreshToken)
+        .filter(RefreshToken.user_id == "alumni:999", RefreshToken.revoked == False)
+        .count()
+    )
+    assert active_remaining == 0
+
+    reuse_log = db_session.query(AuditLog).filter(AuditLog.action == "REFRESH_TOKEN_REUSE_DETECTED").first()
+    assert reuse_log is not None
+    assert reuse_log.actor_id == "alumni:999"
+
+    # Logout endpoint revokes active token
+    _, rt3 = _create_token_pair(db_session, user_id="alumni:999", subject="alumni:999")
+    db_session.commit()
+    revoke_refresh_token_endpoint(request=mock_req, payload=LogoutRequest(refresh_token=rt3), db=db_session)
+    assert (
+        db_session.query(RefreshToken)
+        .filter(RefreshToken.user_id == "alumni:999", RefreshToken.revoked == False)
+        .count()
+        == 0
+    )
+
+    # 3. Signed HMAC-SHA256 webhook helper
+    posted = []
+
+    class FakeWhClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def post(self, url, content=None, headers=None):
+            posted.append({"url": url, "content": content, "headers": headers})
+            return SimpleNamespace(status_code=200)
+
+    monkeypatch.setattr(wh.settings, "WEBHOOK_URL", "https://hooks.example.com/reva")
+    monkeypatch.setattr(wh.settings, "WEBHOOK_SECRET", "super-secret-hmac")
+    monkeypatch.setattr(wh.httpx, "AsyncClient", FakeWhClient)
+
+    coro = wh.dispatch_signed_webhook("alumni.claimed", {"srn": "R22EA001"})
+    try:
+        while True:
+            coro.send(None)
+    except StopIteration as stop:
+        ok = stop.value
+    assert ok is True
+    assert len(posted) == 1
+    expected_sig = hmac.new(b"super-secret-hmac", posted[0]["content"], hashlib.sha256).hexdigest()
+    assert posted[0]["headers"]["X-Webhook-Signature"] == f"sha256={expected_sig}"
+
+    # 4. WebSocket token authentication
+    assert _authenticate_ws_token(None) is None
+    ws_tok = create_access_token("student:42")
+    assert _authenticate_ws_token(ws_tok) == ("student", "student:42")

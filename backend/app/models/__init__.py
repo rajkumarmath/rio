@@ -170,14 +170,31 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id = Column(Integer, primary_key=True, index=True)
-    admin_id = Column(Integer, ForeignKey("administrative_users.id"))
-    action = Column(String(50), nullable=False) # e.g. "CREATE", "UPDATE", "DELETE"
-    target_table = Column(String(50), nullable=False)
-    target_id = Column(Integer)
+    admin_id = Column(Integer, ForeignKey("administrative_users.id"), nullable=True)
+    actor_id = Column(String(64), nullable=True, index=True)
+    actor_role = Column(String(30), nullable=True, index=True)
+    action = Column(String(80), nullable=False)  # e.g. "CREATE_ALUMNI", "BULK_DELETE_ALUMNI", "ADMIN_LOGIN_FAILED"
+    target_table = Column(String(60), nullable=False)
+    target_entity = Column(String(60), nullable=True, index=True)
+    target_id = Column(Integer, nullable=True)
     timestamp = Column(DateTime(timezone=True), server_default=func.now())
-    details = Column(JSON)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    details = Column(JSON, nullable=True)
+    details_json = Column(JSON, nullable=True)
+    ip_address = Column(String(64), nullable=True)
 
     admin = relationship("AdministrativeUser", back_populates="audit_logs")
+
+
+class RefreshToken(Base):
+    __tablename__ = "refresh_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(String(64), nullable=False, index=True)
+    token_hash = Column(String(128), unique=True, nullable=False, index=True)
+    expires_at = Column(DateTime(timezone=True), nullable=False)
+    revoked = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
 
 
 class SiteSectionContent(Base):

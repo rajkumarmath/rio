@@ -1,5 +1,5 @@
 import math
-from fastapi import APIRouter, Depends, Query, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, HTTPException, Request, status
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_
 from typing import Optional, Dict, Any
@@ -13,6 +13,9 @@ from app.schemas.referral import (
     ReferralPaginatedResponse,
 )
 from app.api.deps import get_current_alumni, get_current_user
+from app.services.audit import record_audit_log, get_client_ip
+from app.services.webhooks import dispatch_signed_webhook
+from app.api.endpoints.notifications import broadcast_notification
 
 router = APIRouter()
 
@@ -84,22 +87,58 @@ def list_referrals(
 @router.post("/", response_model=ReferralPostOut, status_code=status.HTTP_201_CREATED)
 @router.post("", response_model=ReferralPostOut, status_code=status.HTTP_201_CREATED, include_in_schema=False)
 def create_referral(
+    request: Request,
     payload: ReferralPostCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     alumnus: AlumniProfile = Depends(get_current_alumni),
 ):
-    post = ReferralPost(
-        alumni_id=alumnus.id,
-        company=payload.company.strip(),
-        role_title=payload.role_title.strip(),
-        job_type=payload.job_type.strip(),
-        apply_link_or_email=payload.apply_link_or_email.strip(),
-        description=payload.description.strip(),
-        is_active=True,
+    try:
+        post = ReferralPost(
+            alumni_id=alumnus.id,
+            company=payload.company.strip(),
+            role_title=payload.role_title.strip(),
+            job_type=payload.job_type.strip(),
+            apply_link_or_email=payload.apply_link_or_email.strip(),
+            description=payload.description.strip(),
+            is_active=True,
+        )
+        db.add(post)
+        db.flush()
+        record_audit_log(
+            db,
+            actor_id=f"alumni:{alumnus.id}",
+            actor_role="alumni",
+            action="CREATE_REFERRAL",
+            target_entity="referral_posts",
+            target_id=post.id,
+            details={"company": post.company, "role_title": post.role_title},
+            ip_address=get_client_ip(request),
+        )
+        db.commit()
+        db.refresh(post)
+    except Exception:
+        db.rollback()
+        raise
+
+    alumni_name = alumnus.name or f"{alumnus.first_name} {alumnus.last_name}".strip()
+    background_tasks.add_task(
+        dispatch_signed_webhook,
+        "referral.created",
+        {
+            "referral_id": post.id,
+            "company": post.company,
+            "role_title": post.role_title,
+            "posted_by": alumni_name,
+        },
     )
-    db.add(post)
-    db.commit()
-    db.refresh(post)
+    background_tasks.add_task(
+        broadcast_notification,
+        event_type="referral.created",
+        title=f"New Job Referral: {post.company}",
+        message=f"{post.role_title} ({post.job_type}) posted by {alumni_name}.",
+        metadata={"referral_id": post.id, "company": post.company},
+    )
     return _serialize_referral(post)
 
 

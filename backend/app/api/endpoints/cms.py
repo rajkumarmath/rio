@@ -1,7 +1,7 @@
 import html as html_lib
 from typing import List, Optional
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -30,6 +30,7 @@ from app.schemas.cms import (
     HelpdeskInquiryAdminListOut,
 )
 from app.api.deps import get_current_admin
+from app.api.endpoints.notifications import broadcast_notification
 from app.services.cms_seed import ensure_cms_seeded
 
 router = APIRouter()
@@ -301,6 +302,7 @@ def _send_inquiry_notification(inquiry: HelpdeskInquiry) -> None:
 def submit_helpdesk_inquiry(
     request: Request,
     payload: HelpdeskInquiryCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ):
     clean_srn = payload.srn.strip().upper() if payload.srn and payload.srn.strip() else None
@@ -315,7 +317,15 @@ def submit_helpdesk_inquiry(
     db.add(inquiry)
     db.commit()
     db.refresh(inquiry)
-    _send_inquiry_notification(inquiry)
+    background_tasks.add_task(_send_inquiry_notification, inquiry)
+    background_tasks.add_task(
+        broadcast_notification,
+        event_type="inquiry.created",
+        title=f"New Helpdesk Inquiry #INQ-{inquiry.id}",
+        message=f"{inquiry.topic} from {inquiry.full_name}",
+        target_roles={"admin"},
+        metadata={"inquiry_id": inquiry.id, "srn": inquiry.srn},
+    )
     return HelpdeskInquiryOut.model_validate(inquiry)
 
 

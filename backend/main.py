@@ -2,8 +2,8 @@ import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.core.config import settings
 from app.core.rate_limit import limiter
@@ -19,6 +19,7 @@ from app.api.endpoints import (
     auth,
     referrals,
     cms,
+    notifications,
 )
 
 
@@ -49,7 +50,20 @@ app = FastAPI(
 )
 
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+
+async def _custom_rate_limit_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": f"Rate limit exceeded ({exc.detail}). Please wait before retrying.",
+            "error": "rate_limit_exceeded",
+        },
+        headers={"Retry-After": "60"},
+    )
+
+
+app.add_exception_handler(RateLimitExceeded, _custom_rate_limit_handler)
 
 trusted_origins = [
     "https://rioweb-one.vercel.app",
@@ -77,6 +91,7 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     return response
 
 os.makedirs(os.path.join("uploads", "avatars"), exist_ok=True)
@@ -97,6 +112,7 @@ app.include_router(cms.admin_router, prefix="/api/admin/cms", tags=["admin_cms"]
 app.include_router(cms.inquiries_admin_router, prefix="/api/admin/inquiries", tags=["admin_inquiries"])
 app.include_router(association.router, prefix="/api/association", tags=["association"])
 app.include_router(announcements.router, prefix="/api/announcements", tags=["announcements"])
+app.include_router(notifications.ws_router, tags=["notifications"])
 
 
 @app.get("/health")

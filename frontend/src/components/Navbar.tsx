@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { clearAuthCookiesAction } from "@/app/actions";
+import NotificationBell from "./NotificationBell";
 
 export interface NavbarUserBadge {
   role: "alumni";
@@ -207,8 +208,10 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
             );
           })}
 
+          <div className="flex items-center gap-xs" style={{ marginLeft: "0.35rem" }}>
+            <NotificationBell />
           {activeBadge ? (
-            <div ref={dropdownRef} style={{ position: "relative", marginLeft: "0.35rem" }}>
+            <div ref={dropdownRef} style={{ position: "relative" }}>
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
@@ -303,14 +306,15 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
               )}
             </div>
           ) : (
-            <Link
+              <Link
               href="/signin"
               className="btn btn-accent"
-              style={{ padding: "0.48rem 1rem", fontSize: "0.84rem", marginLeft: "0.35rem" }}
+              style={{ padding: "0.48rem 1rem", fontSize: "0.84rem" }}
             >
               Sign In / Claim Profile
             </Link>
           )}
+          </div>
         </nav>
 
         {/* Mobile Hamburger */}

@@ -27,6 +27,33 @@ export interface AlumniSessionData {
   first_name: string;
   last_name: string;
   token: string;
+  refresh_token?: string;
+}
+
+function isJwtExpiredOrExpiring(token?: string, bufferSeconds = 30): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf-8")) as { exp?: number };
+    if (!payload.exp) return false;
+    return payload.exp * 1000 <= Date.now() + bufferSeconds * 1000;
+  } catch {
+    return false;
+  }
+}
+
+async function _revokeBackendRefreshToken(rawToken?: string | null) {
+  if (!rawToken) return;
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: rawToken }),
+    });
+  } catch {
+    // Best-effort revocation
+  }
 }
 
 export async function login(_prevState: ActionState | null, formData: FormData): Promise<ActionState> {
@@ -64,6 +91,15 @@ export async function login(_prevState: ActionState | null, formData: FormData):
       path: "/",
       maxAge: 60 * 60 * 24,
     });
+    if (data.refresh_token) {
+      cookieStore.set("admin_refresh_token", data.refresh_token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        path: "/",
+        maxAge: 60 * 60 * 24 * 30,
+      });
+    }
   } catch {
     return { error: "Network error during login" };
   }
@@ -73,7 +109,9 @@ export async function login(_prevState: ActionState | null, formData: FormData):
 
 export async function logout() {
   const cookieStore = await cookies();
+  await _revokeBackendRefreshToken(cookieStore.get("admin_refresh_token")?.value);
   cookieStore.delete("admin_token");
+  cookieStore.delete("admin_refresh_token");
   redirect("/admin/login");
 }
 
@@ -149,6 +187,7 @@ export async function verifyClaimAction(
 
     const cookieStore = await cookies();
     cookieStore.delete("admin_token");
+    cookieStore.delete("admin_refresh_token");
     cookieStore.set(
       "alumni_session",
       JSON.stringify({
@@ -160,13 +199,14 @@ export async function verifyClaimAction(
         first_name: data.first_name,
         last_name: data.last_name,
         token: data.access_token,
+        refresh_token: data.refresh_token,
       }),
       {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
         path: "/",
-        maxAge: 60 * 60 * 24 * 7,
+        maxAge: 60 * 60 * 24 * 30,
       }
     );
 
@@ -212,6 +252,7 @@ export async function loginAlumni(_prevState: ActionState | null, formData: Form
     const data = await res.json();
     const cookieStore = await cookies();
     cookieStore.delete("admin_token");
+    cookieStore.delete("admin_refresh_token");
     cookieStore.set(
       "alumni_session",
       JSON.stringify({
@@ -223,13 +264,14 @@ export async function loginAlumni(_prevState: ActionState | null, formData: Form
         first_name: data.first_name,
         last_name: data.last_name,
         token: data.access_token,
+        refresh_token: data.refresh_token,
       }),
       {
         httpOnly: true,
         secure: process.env.NODE_ENV === "production",
         sameSite: "lax",
         path: "/",
-        maxAge: 60 * 60 * 24 * 7,
+        maxAge: 60 * 60 * 24 * 30,
       }
     );
 
@@ -347,6 +389,15 @@ export async function bulkDeleteAllAlumniAction(confirmPhrase: string): Promise<
 
 export async function logoutAlumni(redirectTo: string = "/signin") {
   const cookieStore = await cookies();
+  const rawAlumni = cookieStore.get("alumni_session")?.value;
+  if (rawAlumni) {
+    try {
+      const parsed = JSON.parse(rawAlumni) as AlumniSessionData;
+      await _revokeBackendRefreshToken(parsed.refresh_token);
+    } catch {
+      // ignore
+    }
+  }
   cookieStore.delete("alumni_session");
   revalidatePath("/alumni");
   revalidatePath("/");
@@ -355,8 +406,19 @@ export async function logoutAlumni(redirectTo: string = "/signin") {
 
 export async function logoutAlumniAsVisitorAction() {
   const cookieStore = await cookies();
+  const rawAlumni = cookieStore.get("alumni_session")?.value;
+  if (rawAlumni) {
+    try {
+      const parsed = JSON.parse(rawAlumni) as AlumniSessionData;
+      await _revokeBackendRefreshToken(parsed.refresh_token);
+    } catch {
+      // ignore
+    }
+  }
+  await _revokeBackendRefreshToken(cookieStore.get("admin_refresh_token")?.value);
   cookieStore.delete("alumni_session");
   cookieStore.delete("admin_token");
+  cookieStore.delete("admin_refresh_token");
   cookieStore.delete("access_token");
   cookieStore.delete("alumni_token");
   revalidatePath("/", "layout");
@@ -367,8 +429,19 @@ export async function logoutAlumniAsVisitorAction() {
 
 export async function clearAuthCookiesAction(): Promise<{ ok: boolean }> {
   const cookieStore = await cookies();
+  const rawAlumni = cookieStore.get("alumni_session")?.value;
+  if (rawAlumni) {
+    try {
+      const parsed = JSON.parse(rawAlumni) as AlumniSessionData;
+      await _revokeBackendRefreshToken(parsed.refresh_token);
+    } catch {
+      // ignore
+    }
+  }
+  await _revokeBackendRefreshToken(cookieStore.get("admin_refresh_token")?.value);
   cookieStore.delete("alumni_session");
   cookieStore.delete("admin_token");
+  cookieStore.delete("admin_refresh_token");
   cookieStore.delete("access_token");
   cookieStore.delete("alumni_token");
   revalidatePath("/", "layout");
@@ -422,12 +495,69 @@ async function _resolveOwnerOrAdminToken(alumniId: number): Promise<string | nul
   const adminToken = cookieStore.get("admin_token")?.value;
 
   if (adminToken) {
+    if (!isJwtExpiredOrExpiring(adminToken)) return adminToken;
+    const adminRefresh = cookieStore.get("admin_refresh_token")?.value;
+    if (adminRefresh) {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: adminRefresh }),
+        });
+        if (res.ok) {
+          const rotated = await res.json();
+          cookieStore.set("admin_token", rotated.access_token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: 60 * 60 * 24,
+          });
+          if (rotated.refresh_token) {
+            cookieStore.set("admin_refresh_token", rotated.refresh_token, {
+              httpOnly: true,
+              secure: process.env.NODE_ENV === "production",
+              sameSite: "lax",
+              path: "/",
+              maxAge: 60 * 60 * 24 * 30,
+            });
+          }
+          return rotated.access_token;
+        }
+      } catch {
+        // fall through
+      }
+    }
     return adminToken;
   }
   if (alumniSessionCookie) {
     try {
       const parsed = JSON.parse(alumniSessionCookie) as AlumniSessionData;
       if (Number(parsed.alumni_id) === Number(alumniId) && parsed.token) {
+        if (!isJwtExpiredOrExpiring(parsed.token) || !parsed.refresh_token) {
+          return parsed.token;
+        }
+        const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refresh_token: parsed.refresh_token }),
+        });
+        if (res.ok) {
+          const rotated = await res.json();
+          const updatedSession: AlumniSessionData = {
+            ...parsed,
+            token: rotated.access_token,
+            refresh_token: rotated.refresh_token || parsed.refresh_token,
+          };
+          cookieStore.set("alumni_session", JSON.stringify(updatedSession), {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: 60 * 60 * 24 * 30,
+          });
+          return rotated.access_token;
+        }
         return parsed.token;
       }
     } catch {

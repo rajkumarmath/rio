@@ -80,6 +80,33 @@ export default function EditProfileClient({
     }
     return authToken;
   };
+  const refreshedTokenRef = useRef<string | undefined>(undefined);
+
+  const fetchWithSilentRefresh = async (url: string, init: RequestInit): Promise<Response> => {
+    const initialToken = refreshedTokenRef.current || getClientAuthToken();
+    const firstHeaders = new Headers(init.headers);
+    if (initialToken) {
+      firstHeaders.set("Authorization", `Bearer ${initialToken}`);
+    }
+    let res = await fetch(url, { ...init, headers: firstHeaders });
+    if (res.status === 401) {
+      try {
+        const refreshRes = await fetch("/api/session/refresh", { method: "POST", cache: "no-store" });
+        if (refreshRes.ok) {
+          const rotated = (await refreshRes.json()) as { access_token?: string };
+          if (rotated.access_token) {
+            refreshedTokenRef.current = rotated.access_token;
+            const retryHeaders = new Headers(init.headers);
+            retryHeaders.set("Authorization", `Bearer ${rotated.access_token}`);
+            res = await fetch(url, { ...init, headers: retryHeaders });
+          }
+        }
+      } catch {
+        // Keep original 401 response
+      }
+    }
+    return res;
+  };
   const [linkedinAuthwallMsg, setLinkedinAuthwallMsg] = useState<string | null>(null);
   const [linkedinOauthEnabled, setLinkedinOauthEnabled] = useState(false);
   const [profile, setProfile] = useState<Alumni | null>(null);
@@ -200,9 +227,8 @@ export default function EditProfileClient({
 
     if (token) {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}/avatar`, {
+        const res = await fetchWithSilentRefresh(`${API_BASE_URL}/api/alumni/${id}/avatar`, {
           method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
           body: fd,
         });
         const data = await res.json().catch(() => ({}));
@@ -473,10 +499,9 @@ export default function EditProfileClient({
     try {
       const token = getClientAuthToken();
       if (token) {
-        const res = await fetch(`${API_BASE_URL}/api/alumni/${id}`, {
+        const res = await fetchWithSilentRefresh(`${API_BASE_URL}/api/alumni/${id}`, {
           method: "PUT",
           headers: {
-            Authorization: `Bearer ${token}`,
             "Content-Type": "application/json",
           },
           body: JSON.stringify(payload),

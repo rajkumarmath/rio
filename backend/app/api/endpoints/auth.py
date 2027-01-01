@@ -7,20 +7,58 @@ from typing import Optional, Union
 from urllib.parse import urlencode
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status, Request
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from sqlalchemy import or_, func
 
 from app.database import get_db
-from app.models import AdministrativeUser, AlumniProfile
+from app.models import AdministrativeUser, AlumniProfile, RefreshToken
 from app.core.config import settings
 from app.core.rate_limit import limiter
-from app.core.security import verify_password, create_access_token, get_password_hash
+from app.core.security import (
+    verify_password,
+    create_access_token,
+    get_password_hash,
+    generate_refresh_token,
+    hash_refresh_token,
+    get_refresh_token_expiry,
+)
+from app.services.audit import record_audit_log, get_client_ip
 from app.services.importer import parse_dob
+from app.services.webhooks import dispatch_signed_webhook
+from app.api.endpoints.notifications import broadcast_notification
 
 router = APIRouter()
+
+
+def _create_token_pair(
+    db: Session,
+    *,
+    user_id: str,
+    subject: str,
+    expires_minutes: Optional[int] = None,
+) -> tuple[str, str]:
+    access_token = create_access_token(subject=subject, expires_minutes=expires_minutes)
+    raw_refresh = generate_refresh_token()
+    db.add(
+        RefreshToken(
+            user_id=user_id,
+            token_hash=hash_refresh_token(raw_refresh),
+            expires_at=get_refresh_token_expiry(),
+            revoked=False,
+        )
+    )
+    return access_token, raw_refresh
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token: Optional[str] = None
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: Optional[str] = None
 
 
 class ClaimInitiateRequest(BaseModel):
@@ -190,6 +228,7 @@ async def login_for_access_token(
             detail="Username and password are required"
         )
 
+    client_ip = get_client_ip(request)
     admin = db.query(AdministrativeUser).filter(
         or_(
             AdministrativeUser.username == username,
@@ -198,19 +237,53 @@ async def login_for_access_token(
     ).first()
 
     if not admin or not verify_password(password, admin.password_hash):
+        try:
+            record_audit_log(
+                db,
+                actor_id=str(username)[:64],
+                actor_role="admin",
+                action="ADMIN_LOGIN_FAILED",
+                target_entity="administrative_users",
+                target_id=admin.id if admin else None,
+                details={"username": str(username)[:100]},
+                ip_address=client_ip,
+                commit=True,
+            )
+        except Exception:
+            db.rollback()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect username or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    access_token = create_access_token(
-        subject=admin.id,
-        expires_minutes=settings.ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES,
-    )
+    try:
+        access_token, refresh_token = _create_token_pair(
+            db,
+            user_id=f"admin:{admin.id}",
+            subject=admin.id,
+            expires_minutes=settings.ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES,
+        )
+        record_audit_log(
+            db,
+            actor_id=f"admin:{admin.id}",
+            actor_role="admin",
+            action="ADMIN_LOGIN_SUCCESS",
+            target_entity="administrative_users",
+            target_id=admin.id,
+            details={"username": admin.username},
+            ip_address=client_ip,
+            admin_id=admin.id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
     return {
         "access_token": access_token,
-        "token_type": "bearer"
+        "refresh_token": refresh_token,
+        "token_type": "bearer",
     }
 
 
@@ -219,6 +292,7 @@ async def login_for_access_token(
 def initiate_alumni_claim(
     request: Request,
     payload: ClaimInitiateRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     srn = payload.srn.strip().upper()
@@ -260,11 +334,15 @@ def initiate_alumni_claim(
     alumnus.claim_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
     db.commit()
 
-    email_sent = _send_otp_email(target_email, srn, otp, purpose="claim")
     email_configured = bool(
         (settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip())
         or (settings.SMTP_HOST and settings.SMTP_HOST.strip())
     )
+    if email_configured:
+        background_tasks.add_task(_send_otp_email, target_email, srn, otp, "claim")
+        email_sent = True
+    else:
+        email_sent = _send_otp_email(target_email, srn, otp, purpose="claim")
     masked = _mask_email(target_email)
     personal_clean = (alumnus.personal_email or "").strip()
     can_switch_to_personal = bool(personal_clean and personal_clean.lower() != target_email.lower())
@@ -288,6 +366,7 @@ def initiate_alumni_claim(
 def verify_alumni_claim(
     request: Request,
     payload: ClaimVerifyRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     srn = payload.srn.strip().upper()
@@ -322,22 +401,58 @@ def verify_alumni_claim(
     if not verify_password(otp, alumnus.claim_otp_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid 6-digit OTP.")
 
-    alumnus.password_hash = get_password_hash(password)
-    alumnus.is_claimed = True
-    alumnus.show_personal_email = True
-    alumnus.claim_otp_hash = None
-    alumnus.claim_otp_expires_at = None
-    db.commit()
-    db.refresh(alumnus)
+    try:
+        alumnus.password_hash = get_password_hash(password)
+        alumnus.is_claimed = True
+        alumnus.show_personal_email = True
+        alumnus.claim_otp_hash = None
+        alumnus.claim_otp_expires_at = None
+        db.flush()
 
-    token = create_access_token(subject=f"alumni:{alumnus.id}")
+        token, refresh_token = _create_token_pair(
+            db,
+            user_id=f"alumni:{alumnus.id}",
+            subject=f"alumni:{alumnus.id}",
+        )
+        record_audit_log(
+            db,
+            actor_id=f"alumni:{alumnus.id}",
+            actor_role="alumni",
+            action="CLAIM_PROFILE_VERIFIED",
+            target_entity="alumni_profiles",
+            target_id=alumnus.id,
+            details={"srn": alumnus.srn},
+            ip_address=get_client_ip(request),
+        )
+        db.commit()
+        db.refresh(alumnus)
+    except Exception:
+        db.rollback()
+        raise
+
+    alumni_name = alumnus.name or f"{alumnus.first_name} {alumnus.last_name}".strip()
+    background_tasks.add_task(
+        dispatch_signed_webhook,
+        "alumni.claimed",
+        {"alumni_id": alumnus.id, "srn": alumnus.srn, "name": alumni_name},
+    )
+    background_tasks.add_task(
+        broadcast_notification,
+        event_type="alumni.claimed",
+        title="New Alumni Profile Claimed",
+        message=f"{alumni_name} ({alumnus.srn or 'Alumni'}) verified their profile.",
+        target_roles={"admin"},
+        metadata={"alumni_id": alumnus.id, "srn": alumnus.srn},
+    )
+
     return {
         "access_token": token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "alumni_id": alumnus.id,
         "srn": alumnus.srn,
         "is_claimed": bool(alumnus.is_claimed),
-        "name": alumnus.name or f"{alumnus.first_name} {alumnus.last_name}".strip(),
+        "name": alumni_name,
         "first_name": alumnus.first_name,
         "last_name": alumnus.last_name,
         "email": alumnus.personal_email or alumnus.reva_email or alumnus.email,
@@ -349,6 +464,7 @@ def verify_alumni_claim(
 def initiate_forgot_password(
     request: Request,
     payload: ForgotPasswordInitiateRequest,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
     identifier = payload.srn_or_email.strip().lower()
@@ -398,11 +514,15 @@ def initiate_forgot_password(
     alumnus.claim_otp_expires_at = datetime.now(timezone.utc) + timedelta(minutes=10)
     db.commit()
 
-    email_sent = _send_otp_email(target_email, alumnus.srn or identifier.upper(), otp, purpose="reset")
     email_configured = bool(
         (settings.BREVO_API_KEY and settings.BREVO_API_KEY.strip())
         or (settings.SMTP_HOST and settings.SMTP_HOST.strip())
     )
+    if email_configured:
+        background_tasks.add_task(_send_otp_email, target_email, alumnus.srn or identifier.upper(), otp, "reset")
+        email_sent = True
+    else:
+        email_sent = _send_otp_email(target_email, alumnus.srn or identifier.upper(), otp, purpose="reset")
     masked = _mask_email(target_email)
     personal_clean = (alumnus.personal_email or "").strip()
     can_switch_to_personal = bool(personal_clean and personal_clean.lower() != target_email.lower())
@@ -467,16 +587,39 @@ def reset_forgotten_password(
     if not verify_password(otp, alumnus.claim_otp_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid 6-digit OTP.")
 
-    alumnus.password_hash = get_password_hash(new_password)
-    alumnus.claim_otp_hash = None
-    alumnus.claim_otp_expires_at = None
-    db.commit()
-    db.refresh(alumnus)
+    try:
+        alumnus.password_hash = get_password_hash(new_password)
+        alumnus.claim_otp_hash = None
+        alumnus.claim_otp_expires_at = None
+        db.query(RefreshToken).filter(
+            RefreshToken.user_id == f"alumni:{alumnus.id}",
+            RefreshToken.revoked == False,
+        ).update({"revoked": True}, synchronize_session=False)
+        token, refresh_token = _create_token_pair(
+            db,
+            user_id=f"alumni:{alumnus.id}",
+            subject=f"alumni:{alumnus.id}",
+        )
+        record_audit_log(
+            db,
+            actor_id=f"alumni:{alumnus.id}",
+            actor_role="alumni",
+            action="PASSWORD_RESET_COMPLETED",
+            target_entity="alumni_profiles",
+            target_id=alumnus.id,
+            details={"srn": alumnus.srn},
+            ip_address=get_client_ip(request),
+        )
+        db.commit()
+        db.refresh(alumnus)
+    except Exception:
+        db.rollback()
+        raise
 
-    token = create_access_token(subject=f"alumni:{alumnus.id}")
     return {
         "message": "Password reset successful.",
         "access_token": token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "alumni_id": alumnus.id,
         "srn": alumnus.srn,
@@ -527,14 +670,39 @@ async def login_alumni(
         )
 
     if not verify_password(password, alumnus.password_hash):
+        try:
+            record_audit_log(
+                db,
+                actor_id=f"alumni:{alumnus.id}",
+                actor_role="alumni",
+                action="ALUMNI_LOGIN_FAILED",
+                target_entity="alumni_profiles",
+                target_id=alumnus.id,
+                details={"srn": alumnus.srn},
+                ip_address=get_client_ip(request),
+                commit=True,
+            )
+        except Exception:
+            db.rollback()
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect password for this alumni account"
         )
 
-    token = create_access_token(subject=f"alumni:{alumnus.id}")
+    try:
+        token, refresh_token = _create_token_pair(
+            db,
+            user_id=f"alumni:{alumnus.id}",
+            subject=f"alumni:{alumnus.id}",
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
     return {
         "access_token": token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "alumni_id": alumnus.id,
         "srn": alumnus.srn,
@@ -543,6 +711,103 @@ async def login_alumni(
         "last_name": alumnus.last_name,
         "email": alumnus.reva_email or alumnus.email
     }
+
+
+@router.post("/refresh")
+@limiter.limit("10/minute")
+def rotate_refresh_token_endpoint(
+    request: Request,
+    payload: RefreshTokenRequest,
+    db: Session = Depends(get_db),
+):
+    raw_token = (payload.refresh_token or request.cookies.get("refresh_token") or "").strip()
+    if not raw_token:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token is required.")
+
+    token_hash = hash_refresh_token(raw_token)
+    rt = db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).first()
+    if not rt:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token.")
+
+    # Reuse detection: revoked refresh token presented again -> revoke all active sessions for this user
+    if rt.revoked:
+        try:
+            db.query(RefreshToken).filter(
+                RefreshToken.user_id == rt.user_id,
+                RefreshToken.revoked == False,
+            ).update({"revoked": True}, synchronize_session=False)
+            record_audit_log(
+                db,
+                actor_id=rt.user_id,
+                actor_role=rt.user_id.split(":")[0] if ":" in rt.user_id else "user",
+                action="REFRESH_TOKEN_REUSE_DETECTED",
+                target_entity="refresh_tokens",
+                target_id=rt.id,
+                details={"user_id": rt.user_id},
+                ip_address=get_client_ip(request),
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token reuse detected. All sessions have been revoked.",
+        )
+
+    exp = rt.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if datetime.now(timezone.utc) > exp:
+        rt.revoked = True
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Refresh token expired.")
+
+    role = rt.user_id.split(":")[0] if ":" in rt.user_id else "admin"
+    if role == "admin":
+        raw_sub: str | int = rt.user_id.split(":")[1]
+        ttl = settings.ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES
+    else:
+        raw_sub = rt.user_id
+        ttl = settings.ACCESS_TOKEN_EXPIRE_MINUTES
+
+    try:
+        rt.revoked = True
+        new_access, new_refresh = _create_token_pair(
+            db,
+            user_id=rt.user_id,
+            subject=raw_sub,
+            expires_minutes=ttl,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    return {
+        "access_token": new_access,
+        "refresh_token": new_refresh,
+        "token_type": "bearer",
+        "role": role,
+        "user_id": rt.user_id,
+    }
+
+
+@router.post("/logout")
+@limiter.limit("15/minute")
+def revoke_refresh_token_endpoint(
+    request: Request,
+    payload: LogoutRequest,
+    db: Session = Depends(get_db),
+):
+    raw_token = (payload.refresh_token or request.cookies.get("refresh_token") or "").strip()
+    if raw_token:
+        token_hash = hash_refresh_token(raw_token)
+        db.query(RefreshToken).filter(RefreshToken.token_hash == token_hash).update(
+            {"revoked": True},
+            synchronize_session=False,
+        )
+        db.commit()
+    return {"message": "Session revoked cleanly."}
 
 
 @router.get("/linkedin/status")

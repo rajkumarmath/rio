@@ -17,6 +17,25 @@ async function getAdminToken() {
   return tokenCookie?.value;
 }
 
+async function tryRefreshAdminToken(): Promise<string | null> {
+  const cookieStore = await cookies();
+  const refreshCookie = cookieStore.get("admin_refresh_token")?.value;
+  if (!refreshCookie) return null;
+  try {
+    const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refreshCookie }),
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data.access_token as string) || null;
+  } catch {
+    return null;
+  }
+}
+
 export interface AdminStatsResponse {
   alumni_count: number;
   departments_count: number;
@@ -35,7 +54,10 @@ export interface AdminAlumniFilters {
 }
 
 export async function fetchAdminApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const token = await getAdminToken();
+  let token = await getAdminToken();
+  if (!token) {
+    token = (await tryRefreshAdminToken()) ?? undefined;
+  }
   if (!token) {
     throw new ApiError("Unauthorized", 401);
   }
@@ -43,7 +65,7 @@ export async function fetchAdminApi<T>(endpoint: string, options: RequestInit = 
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const url = `${API_BASE_URL}${cleanEndpoint}`;
   try {
-    const response = await fetch(url, {
+    let response = await fetch(url, {
       ...options,
       headers: {
         "Content-Type": "application/json",
@@ -52,6 +74,21 @@ export async function fetchAdminApi<T>(endpoint: string, options: RequestInit = 
       },
       cache: "no-store",
     });
+
+    if (response.status === 401) {
+      const refreshed = await tryRefreshAdminToken();
+      if (refreshed) {
+        response = await fetch(url, {
+          ...options,
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${refreshed}`,
+            ...options.headers,
+          },
+          cache: "no-store",
+        });
+      }
+    }
 
     if (response.status === 401) {
       throw new ApiError("Session expired", 401);

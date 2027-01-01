@@ -11,6 +11,11 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours (alumni)
     ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES: int = 120  # 2 hours (admin)
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+
+    # Webhooks (optional; disabled if empty)
+    WEBHOOK_URL: Optional[str] = None
+    WEBHOOK_SECRET: str = ""
 
     # CORS
     FRONTEND_URL: str = "http://localhost:3000"

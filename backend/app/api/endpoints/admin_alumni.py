@@ -1,5 +1,5 @@
 import math
-from fastapi import APIRouter, Depends, Query, HTTPException, status, Body
+from fastapi import APIRouter, Depends, Query, HTTPException, Request, status, Body
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, load_only
 from sqlalchemy import or_, func
@@ -8,6 +8,7 @@ from typing import Optional
 from app.database import get_db
 from app.models import (
     AlumniProfile,
+    AlumniAvatar,
     AdministrativeUser,
     ReferralPost,
     EmploymentHistory,
@@ -22,6 +23,7 @@ from app.schemas.admin_alumni import (
 )
 from app.schemas.alumni import LinkedInSyncRequest
 from app.api.deps import get_current_admin
+from app.services.audit import record_audit_log, get_client_ip
 from app.services.profile_enrichment import (
     fetch_github_profile,
     sync_github_to_profile,
@@ -175,6 +177,7 @@ def list_alumni_admin(
 @router.post("/delete-all")
 @router.delete("/bulk-delete", include_in_schema=False)
 def bulk_delete_all_alumni(
+    request: Request,
     payload: BulkDeleteRequest = Body(...),
     db: Session = Depends(get_db),
     admin: AdministrativeUser = Depends(get_current_admin),
@@ -186,10 +189,21 @@ def bulk_delete_all_alumni(
         )
 
     try:
+        db.query(AlumniAvatar).delete(synchronize_session=False)
         db.query(ReferralPost).delete(synchronize_session=False)
         db.query(EmploymentHistory).delete(synchronize_session=False)
         db.query(EducationHistory).delete(synchronize_session=False)
         deleted_count = db.query(AlumniProfile).delete(synchronize_session=False)
+        record_audit_log(
+            db,
+            actor_id=f"admin:{admin.id}",
+            actor_role="admin",
+            action="BULK_DELETE_ALUMNI",
+            target_entity="alumni_profiles",
+            details={"deleted_count": int(deleted_count)},
+            ip_address=get_client_ip(request),
+            admin_id=admin.id,
+        )
         db.commit()
     except Exception as exc:
         db.rollback()
@@ -226,7 +240,12 @@ def get_alumni_admin(alumni_id: int, db: Session = Depends(get_db), admin: Admin
 
 
 @router.post("/", response_model=AlumniAdminResponse, status_code=status.HTTP_201_CREATED)
-async def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
+async def create_alumni(
+    request: Request,
+    data: AlumniCreateUpdate,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
     existing = db.query(AlumniProfile).filter(func.lower(AlumniProfile.email) == data.email.strip().lower()).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An alumni profile with this email already exists")
@@ -292,14 +311,36 @@ async def create_alumni(data: AlumniCreateUpdate, db: Session = Depends(get_db),
         except HTTPException:
             pass
 
-    db.add(profile)
-    db.commit()
-    db.refresh(profile)
+    try:
+        db.add(profile)
+        db.flush()
+        record_audit_log(
+            db,
+            actor_id=f"admin:{admin.id}",
+            actor_role="admin",
+            action="CREATE_ALUMNI",
+            target_entity="alumni_profiles",
+            target_id=profile.id,
+            details={"srn": profile.srn, "email": profile.email},
+            ip_address=get_client_ip(request),
+            admin_id=admin.id,
+        )
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        raise
     return profile
 
 
 @router.put("/{alumni_id}", response_model=AlumniAdminResponse)
-async def update_alumni(alumni_id: int, data: AlumniCreateUpdate, db: Session = Depends(get_db), admin: AdministrativeUser = Depends(get_current_admin)):
+async def update_alumni(
+    request: Request,
+    alumni_id: int,
+    data: AlumniCreateUpdate,
+    db: Session = Depends(get_db),
+    admin: AdministrativeUser = Depends(get_current_admin),
+):
     profile = db.query(AlumniProfile).filter(AlumniProfile.id == alumni_id).first()
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
@@ -389,6 +430,22 @@ async def update_alumni(alumni_id: int, data: AlumniCreateUpdate, db: Session = 
         except HTTPException:
             pass
 
-    db.commit()
-    db.refresh(profile)
+    try:
+        db.flush()
+        record_audit_log(
+            db,
+            actor_id=f"admin:{admin.id}",
+            actor_role="admin",
+            action="UPDATE_ALUMNI_ADMIN",
+            target_entity="alumni_profiles",
+            target_id=profile.id,
+            details={"srn": profile.srn, "is_claimed": bool(profile.is_claimed)},
+            ip_address=get_client_ip(request),
+            admin_id=admin.id,
+        )
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        raise
     return profile

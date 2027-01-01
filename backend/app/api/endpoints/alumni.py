@@ -3,7 +3,7 @@ import io
 import math
 import os
 import re
-from fastapi import APIRouter, Depends, Query, HTTPException, status, UploadFile, File
+from fastapi import APIRouter, Depends, Query, HTTPException, Request, status, UploadFile, File
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, func, desc
@@ -11,6 +11,7 @@ from typing import Optional, Dict, Any
 
 from app.database import get_db
 from app.models import AlumniProfile, AlumniAvatar, Department, GraduationBatch, EmploymentHistory, AdministrativeUser
+from app.services.audit import record_audit_log, get_client_ip
 from app.schemas.alumni import (
     AlumniPaginatedResponse,
     AlumniPublicOut,
@@ -239,6 +240,7 @@ def get_alumni_profile(
 
 @router.delete("/{alumni_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_alumni_profile(
+    request: Request,
     alumni_id: int,
     db: Session = Depends(get_db),
     admin: AdministrativeUser = Depends(get_current_admin),
@@ -247,8 +249,24 @@ def delete_alumni_profile(
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
 
-    db.delete(profile)
-    db.commit()
+    try:
+        srn_snap = profile.srn
+        db.delete(profile)
+        record_audit_log(
+            db,
+            actor_id=f"admin:{admin.id}",
+            actor_role="admin",
+            action="DELETE_ALUMNI",
+            target_entity="alumni_profiles",
+            target_id=alumni_id,
+            details={"srn": srn_snap},
+            ip_address=get_client_ip(request),
+            admin_id=admin.id,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
     return None
 
 
@@ -342,6 +360,7 @@ def _apply_profile_updates(profile: AlumniProfile, data: AlumniProfileUpdate, db
 @router.put("/{alumni_id}/profile", response_model=AlumniPrivateSelfOut)
 @router.put("/{alumni_id}", response_model=AlumniPrivateSelfOut, include_in_schema=False)
 def update_alumni_profile(
+    request: Request,
     alumni_id: int,
     data: AlumniProfileUpdate,
     db: Session = Depends(get_db),
@@ -351,9 +370,26 @@ def update_alumni_profile(
     if not profile:
         raise HTTPException(status_code=404, detail="Alumni profile not found")
 
-    _apply_profile_updates(profile, data, db)
-    db.commit()
-    db.refresh(profile)
+    try:
+        _apply_profile_updates(profile, data, db)
+        actor_role = str(auth_user.get("role", "alumni"))
+        actor_id = f"{actor_role}:{auth_user.get('admin_id') or auth_user.get('alumni_id') or alumni_id}"
+        record_audit_log(
+            db,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            action="UPDATE_SELF_PROFILE",
+            target_entity="alumni_profiles",
+            target_id=alumni_id,
+            details={"srn": profile.srn},
+            ip_address=get_client_ip(request),
+            admin_id=auth_user.get("admin_id") if actor_role == "admin" else None,
+        )
+        db.commit()
+        db.refresh(profile)
+    except Exception:
+        db.rollback()
+        raise
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
