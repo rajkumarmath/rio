@@ -10,8 +10,8 @@ import AnalyticsProvider from "@/components/AnalyticsProvider";
 export const metadata: Metadata = {
   metadataBase: new URL("https://rioweb-one.vercel.app"),
   title: {
-    default: "REVA AlumniSphere | REVA University Alumni Network",
-    template: "%s | REVA AlumniSphere",
+    default: "REVA University | REVA AlumniSphere",
+    template: "%s | REVA University AlumniSphere",
   },
   description:
     "Official global alumni platform of REVA University, Rukmini Knowledge Park, Bengaluru. Discover verified graduates, explore placement analytics, and connect with mentors.",
@@ -29,16 +29,16 @@ export const metadata: Metadata = {
   authors: [{ name: "REVA University Alumni Association" }],
   creator: "REVA University",
   icons: {
-    icon: "/icon.svg",
-    shortcut: "/icon.svg",
-    apple: "/logo.png",
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+    apple: "/favicon.ico",
   },
   openGraph: {
-    title: "REVA AlumniSphere | REVA University Alumni Network",
+    title: "REVA University | REVA AlumniSphere",
     description:
       "Connect with verified graduates from REVA University. Explore placement analytics, mentorship, and referrals.",
     url: "https://rioweb-one.vercel.app",
-    siteName: "REVA AlumniSphere",
+    siteName: "REVA University",
     images: [
       {
         url: "/reva_campus_main.jpg",
@@ -52,10 +52,18 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "REVA AlumniSphere | REVA University Alumni Network",
+    title: "REVA University | REVA AlumniSphere",
     description: "Connect with verified graduates from REVA University.",
     images: ["/reva_campus_main.jpg"],
   },
+};
+
+const websiteJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: "REVA University",
+  alternateName: "REVA AlumniSphere",
+  url: "https://rioweb-one.vercel.app",
 };
 
 export default function RootLayout({
@@ -65,6 +73,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
+      <head>
+        <script type="application/ld+json">{JSON.stringify(websiteJsonLd)}</script>
+      </head>
       <body>
         <Suspense fallback={<Navbar userBadge={null} />}>
           <NavbarAuth />
