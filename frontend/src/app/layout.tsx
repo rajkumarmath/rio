@@ -10,7 +10,7 @@ import AnalyticsProvider from "@/components/AnalyticsProvider";
 export const metadata: Metadata = {
   metadataBase: new URL("https://rioweb-one.vercel.app"),
   title: {
-    default: "REVA University | REVA AlumniSphere",
+    default: "REVA University | AlumniSphere",
     template: "%s | REVA University AlumniSphere",
   },
   description:
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
     apple: "/favicon.ico",
   },
   openGraph: {
-    title: "REVA University | REVA AlumniSphere",
+    title: "REVA University | AlumniSphere",
     description:
       "Connect with verified graduates from REVA University. Explore placement analytics, mentorship, and referrals.",
     url: "https://rioweb-one.vercel.app",
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "REVA University | REVA AlumniSphere",
+    title: "REVA University | AlumniSphere",
     description: "Connect with verified graduates from REVA University.",
     images: ["/reva_campus_main.jpg"],
   },
