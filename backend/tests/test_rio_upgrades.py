@@ -1122,3 +1122,132 @@ def test_rbac_refresh_rotation_reuse_audit_webhook_and_ws(db_session, monkeypatc
     assert _authenticate_ws_token(None) is None
     ws_tok = create_access_token("student:42")
     assert _authenticate_ws_token(ws_tok) == ("student", "student:42")
+
+
+def test_cache_fts_health_and_invalidation(db_session):
+    """Verify TTL cache HIT/MISS/BYPASS headers, automatic invalidation on write, FTS/fallback search, and /health diagnostics."""
+    import json as py_json
+    from fastapi import Response
+    from starlette.requests import Request
+    from app.core.cache import app_cache, invalidate_alumni_caches, invalidate_referrals_caches
+    from app.models import AlumniProfile, ReferralPost
+    from app.schemas.alumni import AlumniProfileUpdate
+    from app.api.endpoints.alumni import list_alumni, update_alumni_profile
+    from app.api.endpoints.referrals import list_referrals
+    from app.api.endpoints.admin_stats import get_public_placement_stats
+    import main as app_main
+
+    invalidate_alumni_caches()
+    invalidate_referrals_caches()
+
+    alumnus = AlumniProfile(
+        srn="R22EA091",
+        first_name="Kiran",
+        last_name="Patel",
+        name="Kiran Patel",
+        email="r22ea091@reva.edu.in",
+        program="AIML",
+        section="A",
+        batch_year=2026,
+        company="NVIDIA",
+        job_role="ML Engineer",
+        city="Bengaluru",
+        is_claimed=True,
+    )
+    db_session.add(alumnus)
+    db_session.flush()
+
+    referral = ReferralPost(
+        alumni_id=alumnus.id,
+        company="NVIDIA",
+        role_title="Deep Learning Intern",
+        job_type="Internship",
+        apply_link_or_email="careers@nvidia.com",
+        description="PyTorch CUDA inference internship for 2026 batch.",
+        is_active=True,
+    )
+    db_session.add(referral)
+    db_session.commit()
+    db_session.refresh(alumnus)
+
+    # 1. Public directory cache MISS -> HIT, plus authenticated BYPASS
+    r1 = Response()
+    res1 = list_alumni(page=1, limit=12, response=r1, db=db_session, current_user=None)
+    assert r1.headers.get("X-Cache") == "MISS"
+    assert res1.total >= 1
+
+    r2 = Response()
+    res2 = list_alumni(page=1, limit=12, response=r2, db=db_session, current_user=None)
+    assert r2.headers.get("X-Cache") == "HIT"
+    assert res2.total == res1.total
+
+    r_auth = Response()
+    list_alumni(page=1, limit=12, response=r_auth, db=db_session, current_user={"role": "student", "user": object()})
+    assert r_auth.headers.get("X-Cache") == "BYPASS"
+
+    # Search fallback returns NVIDIA graduate cleanly on SQLite and short/full terms
+    r_search = Response()
+    searched = list_alumni(page=1, limit=12, search="NVIDIA", response=r_search, db=db_session, current_user=None)
+    assert searched.total == 1
+    assert searched.items[0].srn == "R22EA091"
+
+    # 2. Placement stats cache MISS -> HIT
+    s1 = Response()
+    stats1 = get_public_placement_stats(response=s1, db=db_session)
+    assert s1.headers.get("X-Cache") == "MISS"
+    assert stats1["total_alumni"] >= 1
+
+    s2 = Response()
+    get_public_placement_stats(response=s2, db=db_session)
+    assert s2.headers.get("X-Cache") == "HIT"
+
+    # 3. Profile update invalidates directory & analytics caches automatically
+    mock_req = Request({"type": "http", "method": "PUT", "path": f"/api/alumni/{alumnus.id}", "headers": [], "client": ("127.0.0.1", 12345)})
+    update_alumni_profile(
+        request=mock_req,
+        alumni_id=alumnus.id,
+        data=AlumniProfileUpdate(bio="Building GPU inference pipelines."),
+        db=db_session,
+        auth_user={"role": "alumni", "alumni_id": alumnus.id},
+    )
+
+    r3 = Response()
+    list_alumni(page=1, limit=12, response=r3, db=db_session, current_user=None)
+    assert r3.headers.get("X-Cache") == "MISS"
+
+    s3 = Response()
+    get_public_placement_stats(response=s3, db=db_session)
+    assert s3.headers.get("X-Cache") == "MISS"
+
+    # 4. Referrals cache MISS -> HIT + search
+    ref_r1 = Response()
+    ref1 = list_referrals(page=1, limit=20, search="CUDA", response=ref_r1, db=db_session)
+    assert ref_r1.headers.get("X-Cache") == "MISS"
+    assert ref1.total == 1
+
+    ref_r2 = Response()
+    list_referrals(page=1, limit=20, search="CUDA", response=ref_r2, db=db_session)
+    assert ref_r2.headers.get("X-Cache") == "HIT"
+
+    # 5. Cache stats & /health diagnostics payload
+    stats_snapshot = app_cache.stats()
+    assert stats_snapshot["hits"] >= 3
+    assert stats_snapshot["misses"] >= 4
+    assert "directory" in stats_snapshot["namespaces"]
+
+    # Bind SessionLocal in main temporarily to the test SQLite session factory or check structure
+    orig_session_local = app_main.SessionLocal
+    from sqlalchemy.orm import sessionmaker
+    app_main.SessionLocal = sessionmaker(bind=db_session.get_bind())
+    try:
+        health_resp = app_main.health_check()
+        assert health_resp.status_code == 200
+        health_body = py_json.loads(health_resp.body.decode("utf-8"))
+        assert health_body["status"] == "ok"
+        assert health_body["database"]["connected"] is True
+        assert isinstance(health_body["database"]["latency_ms"], (int, float))
+        assert health_body["uptime_seconds"] >= 0
+        assert "cache" in health_body and "hits" in health_body["cache"]
+    finally:
+        app_main.SessionLocal = orig_session_local
+

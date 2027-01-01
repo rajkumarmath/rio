@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, load_only
 from sqlalchemy import or_, func
 from typing import Optional
 
+from app.core.cache import invalidate_alumni_caches
 from app.database import get_db
 from app.models import (
     AlumniProfile,
@@ -205,6 +206,7 @@ def bulk_delete_all_alumni(
             admin_id=admin.id,
         )
         db.commit()
+        invalidate_alumni_caches()
     except Exception as exc:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Bulk delete failed: {str(exc)}")
@@ -327,6 +329,7 @@ async def create_alumni(
         )
         db.commit()
         db.refresh(profile)
+        invalidate_alumni_caches()
     except Exception:
         db.rollback()
         raise
@@ -445,6 +448,7 @@ async def update_alumni(
         )
         db.commit()
         db.refresh(profile)
+        invalidate_alumni_caches()
     except Exception:
         db.rollback()
         raise

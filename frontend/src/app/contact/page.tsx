@@ -5,9 +5,18 @@ import ContactFormClient from "./ContactFormClient";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "Contact REVA University & Officials Directory | REVA AlumniSphere",
+  title: "Contact REVA University & Officials Directory",
   description:
-    "Reach REVA University Rukmini Knowledge Park campus, Yelahanka, Bengaluru, and view key university officials contact information.",
+    "Contact REVA University at Rukmini Knowledge Park, Yelahanka, Bengaluru, view official university department contacts, and submit your alumni helpdesk query.",
+  alternates: { canonical: "/contact" },
+  openGraph: {
+    title: "Contact REVA University & Officials Directory | REVA AlumniSphere",
+    description:
+      "Contact REVA University at Rukmini Knowledge Park, Yelahanka, Bengaluru, view official university department contacts, and submit your alumni helpdesk query.",
+    url: "https://rioweb-one.vercel.app/contact",
+    siteName: "REVA University",
+    type: "website",
+  },
 };
 
 interface OfficialRow {

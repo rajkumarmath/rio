@@ -9,12 +9,15 @@ import AnalyticsProvider from "@/components/AnalyticsProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://rioweb-one.vercel.app"),
+  alternates: {
+    canonical: "./",
+  },
   title: {
     default: "REVA University | AlumniSphere",
     template: "%s | REVA University AlumniSphere",
   },
   description:
-    "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, and alumni mentors.",
+    "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
   keywords: [
     "REVA University",
     "REVA Alumni",

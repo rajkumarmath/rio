@@ -15,6 +15,7 @@ from sqlalchemy import or_, func
 
 from app.database import get_db
 from app.models import AdministrativeUser, AlumniProfile, RefreshToken
+from app.core.cache import invalidate_alumni_caches
 from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.core.security import (
@@ -426,6 +427,7 @@ def verify_alumni_claim(
         )
         db.commit()
         db.refresh(alumnus)
+        invalidate_alumni_caches()
     except Exception:
         db.rollback()
         raise
@@ -612,6 +614,7 @@ def reset_forgotten_password(
         )
         db.commit()
         db.refresh(alumnus)
+        invalidate_alumni_caches()
     except Exception:
         db.rollback()
         raise

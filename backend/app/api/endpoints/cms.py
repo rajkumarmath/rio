@@ -1,9 +1,10 @@
 import html as html_lib
 from typing import List, Optional
 import httpx
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.cache import app_cache, invalidate_cms_caches
 from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.database import get_db
@@ -39,7 +40,16 @@ inquiries_admin_router = APIRouter()
 
 
 @router.get("/portal-data", response_model=PortalDataResponse)
-def get_portal_data(db: Session = Depends(get_db)):
+def get_portal_data(
+    response: Response = None,
+    db: Session = Depends(get_db),
+):
+    cached = app_cache.get("cms", "portal_data")
+    if cached is not None:
+        if response is not None:
+            response.headers["X-Cache"] = "HIT"
+        return cached
+
     ensure_cms_seeded(db)
     sections_list = db.query(SiteSectionContent).all()
     sections = {sec.section_key: SiteSectionOut.model_validate(sec) for sec in sections_list}
@@ -57,11 +67,15 @@ def get_portal_data(db: Session = Depends(get_db)):
         .all()
     )
 
-    return PortalDataResponse(
+    payload = PortalDataResponse(
         sections=sections,
         events=[CampusEventOut.model_validate(e) for e in events],
         conversations=[AlumniConversationOut.model_validate(c) for c in conversations],
     )
+    app_cache.set("cms", "portal_data", payload)
+    if response is not None:
+        response.headers["X-Cache"] = "MISS"
+    return payload
 
 
 # --- Admin-Protected CMS Management Endpoints ---
@@ -115,6 +129,7 @@ def upsert_site_section(
 
     db.commit()
     db.refresh(sec)
+    invalidate_cms_caches()
     return SiteSectionOut.model_validate(sec)
 
 
@@ -144,6 +159,7 @@ def create_event(
     db.add(ev)
     db.commit()
     db.refresh(ev)
+    invalidate_cms_caches()
     return CampusEventOut.model_validate(ev)
 
 
@@ -172,6 +188,7 @@ def update_event(
 
     db.commit()
     db.refresh(ev)
+    invalidate_cms_caches()
     return CampusEventOut.model_validate(ev)
 
 
@@ -186,6 +203,7 @@ def delete_event(
         raise HTTPException(status_code=404, detail="Campus event not found")
     db.delete(ev)
     db.commit()
+    invalidate_cms_caches()
     return None
 
 
@@ -214,6 +232,7 @@ def create_conversation(
     db.add(conv)
     db.commit()
     db.refresh(conv)
+    invalidate_cms_caches()
     return AlumniConversationOut.model_validate(conv)
 
 
@@ -240,6 +259,7 @@ def update_conversation(
 
     db.commit()
     db.refresh(conv)
+    invalidate_cms_caches()
     return AlumniConversationOut.model_validate(conv)
 
 
@@ -254,6 +274,7 @@ def delete_conversation(
         raise HTTPException(status_code=404, detail="Alumni conversation not found")
     db.delete(conv)
     db.commit()
+    invalidate_cms_caches()
     return None
 
 

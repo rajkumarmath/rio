@@ -1,9 +1,10 @@
 import math
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import or_
+from sqlalchemy import or_, func
 from typing import Optional, Dict, Any
 
+from app.core.cache import app_cache, invalidate_referrals_caches
 from app.database import get_db
 from app.models import ReferralPost, AlumniProfile
 from app.schemas.referral import (
@@ -49,8 +50,24 @@ def list_referrals(
     job_type: Optional[str] = None,
     search: Optional[str] = None,
     active_only: bool = True,
+    response: Response = None,
     db: Session = Depends(get_db),
 ):
+    search_clean = (search or "").strip()
+    cache_key = (
+        page,
+        limit,
+        (company or "").strip().lower(),
+        (job_type or "").strip().lower(),
+        search_clean.lower(),
+        bool(active_only),
+    )
+    cached = app_cache.get("referrals", cache_key)
+    if cached is not None:
+        if response is not None:
+            response.headers["X-Cache"] = "HIT"
+        return cached
+
     query = db.query(ReferralPost).options(joinedload(ReferralPost.alumni))
 
     if active_only:
@@ -59,29 +76,52 @@ def list_referrals(
         query = query.filter(ReferralPost.company.ilike(f"%{company.strip()}%"))
     if job_type and job_type.strip():
         query = query.filter(ReferralPost.job_type.ilike(f"%{job_type.strip()}%"))
-    if search and search.strip():
-        pat = f"%{search.strip()}%"
-        query = query.filter(
-            or_(
-                ReferralPost.company.ilike(pat),
-                ReferralPost.role_title.ilike(pat),
-                ReferralPost.description.ilike(pat),
-            )
-        )
 
-    query = query.order_by(ReferralPost.created_at.desc(), ReferralPost.id.desc())
+    dialect = db.bind.dialect.name if db.bind else "sqlite"
+    use_fts = dialect == "postgresql" and len(search_clean) >= 3
+    fts_rank_expr = None
+
+    if search_clean:
+        pat = f"%{search_clean}%"
+        if use_fts:
+            ts_query = func.plainto_tsquery("simple", search_clean)
+            fts_rank_expr = func.ts_rank(ReferralPost.search_vector, ts_query)
+            query = query.filter(
+                or_(
+                    ReferralPost.search_vector.op("@@")(ts_query),
+                    ReferralPost.company.ilike(pat),
+                    ReferralPost.role_title.ilike(pat),
+                )
+            )
+        else:
+            query = query.filter(
+                or_(
+                    ReferralPost.company.ilike(pat),
+                    ReferralPost.role_title.ilike(pat),
+                    ReferralPost.description.ilike(pat),
+                )
+            )
+
     total = query.count()
     pages = math.ceil(total / limit) if total > 0 else 0
     offset = (page - 1) * limit
+    if fts_rank_expr is not None:
+        query = query.order_by(fts_rank_expr.desc(), ReferralPost.created_at.desc(), ReferralPost.id.desc())
+    else:
+        query = query.order_by(ReferralPost.created_at.desc(), ReferralPost.id.desc())
     items = query.offset(offset).limit(limit).all()
 
-    return ReferralPaginatedResponse(
+    payload = ReferralPaginatedResponse(
         items=[_serialize_referral(item) for item in items],
         total=total,
         page=page,
         size=limit,
         pages=pages,
     )
+    app_cache.set("referrals", cache_key, payload)
+    if response is not None:
+        response.headers["X-Cache"] = "MISS"
+    return payload
 
 
 @router.post("/", response_model=ReferralPostOut, status_code=status.HTTP_201_CREATED)
@@ -117,6 +157,7 @@ def create_referral(
         )
         db.commit()
         db.refresh(post)
+        invalidate_referrals_caches()
     except Exception:
         db.rollback()
         raise
@@ -171,6 +212,7 @@ def update_referral(
 
     db.commit()
     db.refresh(post)
+    invalidate_referrals_caches()
     return _serialize_referral(post)
 
 
@@ -189,4 +231,5 @@ def delete_referral(
 
     db.delete(post)
     db.commit()
+    invalidate_referrals_caches()
     return None

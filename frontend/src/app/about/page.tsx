@@ -5,9 +5,18 @@ import { getPortalData, PortalData } from "@/lib/api";
 export const instant = false;
 
 export const metadata: Metadata = {
-  title: "About REVA University & Alumni Association | REVA AlumniSphere",
+  title: "About REVA University & Alumni Association",
   description:
-    "Learn about REVA University (Act 2012), NAAC A+ accreditation, academic framework (CBCS & CAGP), and the REVA University Alumni Association (RUAA).",
+    "Explore REVA University (Act 2012), NAAC A+ accreditation, CBCS academic framework, and the official REVA University Alumni Association (RUAA) in Bengaluru.",
+  alternates: { canonical: "/about" },
+  openGraph: {
+    title: "About REVA University & Alumni Association | REVA AlumniSphere",
+    description:
+      "Explore REVA University (Act 2012), NAAC A+ accreditation, CBCS academic framework, and the official REVA University Alumni Association (RUAA) in Bengaluru.",
+    url: "https://rioweb-one.vercel.app/about",
+    siteName: "REVA University",
+    type: "website",
+  },
 };
 
 interface LeaderItem {

@@ -1,13 +1,18 @@
 import os
+import time
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi.errors import RateLimitExceeded
+from sqlalchemy import text
+from app.core.cache import app_cache
 from app.core.config import settings
 from app.core.rate_limit import limiter
 from app.database import SessionLocal
+
+_APP_START_MONOTONIC = time.monotonic()
 from app.services.cms_seed import ensure_cms_seeded
 from app.api.endpoints import (
     importer,
@@ -116,5 +121,30 @@ app.include_router(notifications.ws_router, tags=["notifications"])
 
 
 @app.get("/health")
+@app.get("/api/health", include_in_schema=False)
 def health_check():
-    return {"status": "ok", "message": "Backend is running!"}
+    db_ok = False
+    db_latency_ms = None
+    db_start = time.perf_counter()
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+        db_ok = True
+        db_latency_ms = round((time.perf_counter() - db_start) * 1000, 2)
+    except Exception:
+        db_ok = False
+    finally:
+        db.close()
+
+    uptime_seconds = round(time.monotonic() - _APP_START_MONOTONIC, 2)
+    status_text = "ok" if db_ok else "degraded"
+    payload = {
+        "status": status_text,
+        "database": {
+            "connected": db_ok,
+            "latency_ms": db_latency_ms,
+        },
+        "cache": app_cache.stats(),
+        "uptime_seconds": uptime_seconds,
+    }
+    return JSONResponse(status_code=200 if db_ok else 503, content=payload)

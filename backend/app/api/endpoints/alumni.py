@@ -3,12 +3,13 @@ import io
 import math
 import os
 import re
-from fastapi import APIRouter, Depends, Query, HTTPException, Request, status, UploadFile, File
+from fastapi import APIRouter, Depends, Query, HTTPException, Request, Response, status, UploadFile, File
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import or_, func, desc
 from typing import Optional, Dict, Any
 
+from app.core.cache import app_cache, invalidate_alumni_caches
 from app.database import get_db
 from app.models import AlumniProfile, AlumniAvatar, Department, GraduationBatch, EmploymentHistory, AdministrativeUser
 from app.services.audit import record_audit_log, get_client_ip
@@ -57,6 +58,7 @@ def list_alumni(
     is_claimed: Optional[bool] = None,
     min_package: Optional[float] = Query(None, ge=0),
     sort: Optional[str] = None,
+    response: Response = None,
     db: Session = Depends(get_db),
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ):
@@ -65,6 +67,31 @@ def list_alumni(
     mentor_filter = open_to_mentor if open_to_mentor is not None else is_mentor
     sort_mode = (sort or "").strip().lower()
 
+    cache_key = None
+    if current_user is None:
+        cache_key = (
+            page,
+            effective_size,
+            search_term.lower(),
+            year,
+            (department or "").strip().lower(),
+            (program or "").strip().lower(),
+            (section or "").strip().lower(),
+            (company or "").strip().lower(),
+            (designation or "").strip().lower(),
+            (location or "").strip().lower(),
+            mentor_filter,
+            (topic or "").strip().lower(),
+            is_claimed,
+            float(min_package) if isinstance(min_package, (int, float)) else None,
+            sort_mode,
+        )
+        cached = app_cache.get("directory", cache_key)
+        if cached is not None:
+            if response is not None:
+                response.headers["X-Cache"] = "HIT"
+            return cached
+
     query = db.query(AlumniProfile).options(
         joinedload(AlumniProfile.department),
         joinedload(AlumniProfile.batch),
@@ -72,18 +99,33 @@ def list_alumni(
         joinedload(AlumniProfile.education_history),
     )
 
+    dialect = db.bind.dialect.name if db.bind else "sqlite"
+    use_fts = dialect == "postgresql" and len(search_term) >= 3
+    fts_rank_expr = None
+
     if search_term:
         pattern = f"%{search_term}%"
-        query = query.filter(
-            or_(
-                AlumniProfile.name.ilike(pattern),
-                AlumniProfile.first_name.ilike(pattern),
-                AlumniProfile.last_name.ilike(pattern),
-                AlumniProfile.srn.ilike(pattern),
-                AlumniProfile.company.ilike(pattern),
-                AlumniProfile.job_role.ilike(pattern),
+        if use_fts:
+            ts_query = func.plainto_tsquery("simple", search_term)
+            fts_rank_expr = func.ts_rank(AlumniProfile.search_vector, ts_query)
+            query = query.filter(
+                or_(
+                    AlumniProfile.search_vector.op("@@")(ts_query),
+                    AlumniProfile.srn.ilike(pattern),
+                    AlumniProfile.name.ilike(pattern),
+                )
             )
-        )
+        else:
+            query = query.filter(
+                or_(
+                    AlumniProfile.name.ilike(pattern),
+                    AlumniProfile.first_name.ilike(pattern),
+                    AlumniProfile.last_name.ilike(pattern),
+                    AlumniProfile.srn.ilike(pattern),
+                    AlumniProfile.company.ilike(pattern),
+                    AlumniProfile.job_role.ilike(pattern),
+                )
+            )
 
     if program:
         prog_clean = program.strip()
@@ -180,11 +222,12 @@ def list_alumni(
             AlumniProfile.package_lpa >= float(min_package),
         )
 
-    order_clauses = (
-        [AlumniProfile.package_lpa.desc().nulls_last(), AlumniProfile.id.desc()]
-        if sort_mode == "package_desc"
-        else [AlumniProfile.id.desc()]
-    )
+    if sort_mode == "package_desc":
+        order_clauses = [AlumniProfile.package_lpa.desc().nulls_last(), AlumniProfile.id.desc()]
+    elif fts_rank_expr is not None:
+        order_clauses = [fts_rank_expr.desc(), AlumniProfile.id.desc()]
+    else:
+        order_clauses = [AlumniProfile.id.desc()]
 
     # Topic filtering on JSON array (handled cross-dialect cleanly for SQLite & PostgreSQL)
     if topic and topic.strip():
@@ -207,7 +250,7 @@ def list_alumni(
     schema_cls = AlumniAuthenticatedOut if current_user is not None else AlumniPublicOut
     serialized_items = [schema_cls.model_validate(item) for item in items]
 
-    return AlumniPaginatedResponse(
+    payload = AlumniPaginatedResponse(
         items=serialized_items,
         total=total,
         page=page,
@@ -216,6 +259,13 @@ def list_alumni(
         total_pages=pages,
         pages=pages,
     )
+    if cache_key is not None:
+        app_cache.set("directory", cache_key, payload)
+        if response is not None:
+            response.headers["X-Cache"] = "MISS"
+    elif response is not None:
+        response.headers["X-Cache"] = "BYPASS"
+    return payload
 
 
 @router.get("/{alumni_id}")
@@ -264,6 +314,7 @@ def delete_alumni_profile(
             admin_id=admin.id,
         )
         db.commit()
+        invalidate_alumni_caches()
     except Exception:
         db.rollback()
         raise
@@ -387,6 +438,7 @@ def update_alumni_profile(
         )
         db.commit()
         db.refresh(profile)
+        invalidate_alumni_caches()
     except Exception:
         db.rollback()
         raise
@@ -485,6 +537,7 @@ async def upload_alumni_avatar(
     profile.github_avatar_url = None
     db.commit()
     db.refresh(profile)
+    invalidate_alumni_caches()
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
@@ -504,6 +557,7 @@ def delete_alumni_avatar(
     profile.github_avatar_url = None
     db.commit()
     db.refresh(profile)
+    invalidate_alumni_caches()
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
@@ -522,6 +576,7 @@ async def sync_alumni_github_profile(
     sync_github_to_profile(profile, github_data, overwrite_existing=payload.overwrite_existing)
     db.commit()
     db.refresh(profile)
+    invalidate_alumni_caches()
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
@@ -543,6 +598,7 @@ async def sync_alumni_linkedin_profile(
     sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
     db.commit()
     db.refresh(profile)
+    invalidate_alumni_caches()
     return AlumniPrivateSelfOut.model_validate(profile)
 
 
@@ -575,6 +631,7 @@ async def fetch_alumni_linkedin_profile(
     sync_linkedin_to_profile(profile, linkedin_data, overwrite_existing=payload.overwrite_existing)
     db.commit()
     db.refresh(profile)
+    invalidate_alumni_caches()
     return {
         "status": "ok",
         "message": linkedin_data.get("message") or "LinkedIn data extracted successfully.",
@@ -606,4 +663,5 @@ def claim_alumni_profile(
 
     db.commit()
     db.refresh(profile)
+    invalidate_alumni_caches()
     return AlumniPrivateSelfOut.model_validate(profile)

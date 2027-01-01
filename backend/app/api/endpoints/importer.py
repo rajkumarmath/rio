@@ -4,6 +4,7 @@ from typing import Dict, Any
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, UploadFile, File, HTTPException, status
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_admin, get_db
+from app.core.cache import invalidate_alumni_caches
 from app.database import SessionLocal
 from app.models import AdministrativeUser
 from app.schemas.importer import PreviewResponse, ImportRequest, ImportResponse
@@ -59,16 +60,17 @@ def _run_background_import(job_id: str, file_id: str, mapping: dict, admin_id: i
             actor_role="admin",
             action="BULK_IMPORT_ALUMNI_ASYNC",
             target_entity="alumni_profiles",
-            details={
-                "inserted": result.get("inserted_count", 0),
-                "updated": result.get("updated_count", 0),
-                "sheets": result.get("sheets_processed", []),
-            },
+        details={
+            "inserted": getattr(result, "inserted_count", 0) if not isinstance(result, dict) else result.get("inserted_count", 0),
+            "updated": getattr(result, "updated_count", 0) if not isinstance(result, dict) else result.get("updated_count", 0),
+            "sheets": getattr(result, "sheets_processed", []) if not isinstance(result, dict) else result.get("sheets_processed", []),
+        },
             ip_address=ip_addr,
             admin_id=admin_id,
             commit=True,
         )
         _IMPORT_JOBS[job_id] = {"status": "completed", "result": result}
+        invalidate_alumni_caches()
     except Exception as exc:
         db.rollback()
         _IMPORT_JOBS[job_id] = {"status": "failed", "error": str(exc)}
@@ -124,29 +126,32 @@ def execute_import(
             action="BULK_IMPORT_ALUMNI",
             target_entity="alumni_profiles",
             details={
-                "inserted": response.get("inserted_count", 0),
-                "updated": response.get("updated_count", 0),
-                "sheets": response.get("sheets_processed", []),
+                "inserted": getattr(response, "inserted_count", 0) if not isinstance(response, dict) else response.get("inserted_count", 0),
+                "updated": getattr(response, "updated_count", 0) if not isinstance(response, dict) else response.get("updated_count", 0),
+                "sheets": getattr(response, "sheets_processed", []) if not isinstance(response, dict) else response.get("sheets_processed", []),
             },
             ip_address=get_client_ip(http_request),
             admin_id=admin.id,
             commit=True,
         )
+        _ins = getattr(response, "inserted_count", 0) if not isinstance(response, dict) else response.get("inserted_count", 0)
+        _upd = getattr(response, "updated_count", 0) if not isinstance(response, dict) else response.get("updated_count", 0)
         background_tasks.add_task(
             dispatch_signed_webhook,
             "alumni.bulk_imported",
             {
-                "inserted_count": response.get("inserted_count", 0),
-                "updated_count": response.get("updated_count", 0),
+                "inserted_count": _ins,
+                "updated_count": _upd,
             },
         )
         background_tasks.add_task(
             broadcast_notification,
             event_type="alumni.bulk_imported",
             title="Workbook Import Completed",
-            message=f"Inserted {response.get('inserted_count', 0)}, updated {response.get('updated_count', 0)} records.",
+            message=f"Inserted {_ins}, updated {_upd} records.",
             target_roles={"admin"},
         )
+        invalidate_alumni_caches()
         return response
     except FileNotFoundError as e:
         raise HTTPException(status_code=404, detail=str(e))

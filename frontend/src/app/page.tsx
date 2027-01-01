@@ -1,7 +1,14 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getPortalData, getPlacementStats, PlacementStats, PortalData } from "@/lib/api";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+  description:
+    "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+};
 
 interface LeaderItem {
   name: string;

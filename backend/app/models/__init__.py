@@ -1,7 +1,20 @@
 from sqlalchemy import Column, Integer, String, Text, Date, DateTime, ForeignKey, Boolean, Float, JSON, Index
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
+from sqlalchemy.types import TypeDecorator
 from app.database import Base
+
+
+class TSVectorType(TypeDecorator):
+    """Cross-dialect tsvector type (PostgreSQL TSVECTOR, SQLite Text fallback for tests)."""
+    impl = Text
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == "postgresql":
+            return dialect.type_descriptor(TSVECTOR())
+        return dialect.type_descriptor(Text())
 
 class AdministrativeUser(Base):
     __tablename__ = "administrative_users"
@@ -96,6 +109,7 @@ class AlumniProfile(Base):
 
     department_id = Column(Integer, ForeignKey("departments.id"), nullable=True)
     batch_id = Column(Integer, ForeignKey("graduation_batches.id"), nullable=True)
+    search_vector = Column(TSVectorType, nullable=True)
     
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
@@ -151,6 +165,7 @@ class ReferralPost(Base):
     description = Column(Text, nullable=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     is_active = Column(Boolean, default=True, nullable=False)
+    search_vector = Column(TSVectorType, nullable=True)
 
     alumni = relationship("AlumniProfile", back_populates="referrals")
 

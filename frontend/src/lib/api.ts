@@ -9,18 +9,28 @@ export class ApiError extends Error {
   }
 }
 
-async function fetchApi<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+interface FetchApiOptions extends RequestInit {
+  revalidateSeconds?: number;
+}
+
+async function fetchApi<T>(endpoint: string, options: FetchApiOptions = {}): Promise<T> {
+  const { revalidateSeconds, headers: customHeaders, ...restOptions } = options;
   const cleanEndpoint = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   const url = `${API_BASE_URL}${cleanEndpoint}`;
   try {
-    const response = await fetch(url, {
-      ...options,
+    const fetchOpts: RequestInit = {
+      ...restOptions,
       headers: {
         "Content-Type": "application/json",
-        ...options.headers,
+        ...customHeaders,
       },
-      cache: "no-store",
-    });
+    };
+    if (typeof revalidateSeconds === "number" && revalidateSeconds >= 0) {
+      fetchOpts.next = { revalidate: revalidateSeconds };
+    } else {
+      fetchOpts.cache = "no-store";
+    }
+    const response = await fetch(url, fetchOpts);
 
     if (!response.ok) {
       throw new ApiError(`API Error: ${response.statusText} (${response.status}) at ${url}`, response.status);
@@ -270,7 +280,7 @@ export interface PlacementStats {
 }
 
 export async function getPlacementStats(): Promise<PlacementStats> {
-  return fetchApi<PlacementStats>("/api/stats/placements");
+  return fetchApi<PlacementStats>("/api/stats/placements", { revalidateSeconds: 120 });
 }
 
 // --- Referrals API ---
@@ -333,11 +343,13 @@ export interface AnnouncementPaginatedResponse {
 }
 
 export async function getAnnouncements(page = 1, size = 20): Promise<AnnouncementPaginatedResponse> {
-  return fetchApi<AnnouncementPaginatedResponse>(`/api/announcements/?page=${page}&size=${size}`);
+  return fetchApi<AnnouncementPaginatedResponse>(`/api/announcements/?page=${page}&size=${size}`, {
+    revalidateSeconds: 180,
+  });
 }
 
 export async function getAnnouncement(id: number): Promise<Announcement> {
-  return fetchApi<Announcement>(`/api/announcements/${id}`);
+  return fetchApi<Announcement>(`/api/announcements/${id}`, { revalidateSeconds: 180 });
 }
 
 // --- Association API ---
@@ -392,5 +404,5 @@ export interface PortalData {
 }
 
 export async function getPortalData(): Promise<PortalData> {
-  return fetchApi<PortalData>("/api/cms/portal-data");
+  return fetchApi<PortalData>("/api/cms/portal-data", { revalidateSeconds: 120 });
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ReferralPost } from "@/lib/api";
 import { createReferralAction, toggleReferralAction } from "@/app/actions";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 export default function ReferralsClient({
   initialReferrals,
@@ -30,9 +31,10 @@ export default function ReferralsClient({
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
+  const debouncedSearchQuery = useDebouncedValue(searchQuery, 300);
 
   const filtered = referrals.filter((r) => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearchQuery.trim().toLowerCase();
     const matchesSearch =
       !q ||
       r.company.toLowerCase().includes(q) ||

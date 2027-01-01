@@ -7,13 +7,14 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Campus Announcements",
   description:
-    "Read official REVA University announcements, alumni reunion updates, mentorship drives, and campus news.",
+    "Read official REVA University alumni announcements, homecoming reunion updates, mentorship drives, and campus news from the Rukmini Knowledge Park community.",
+  alternates: { canonical: "/announcements" },
   openGraph: {
     title: "Campus Announcements | REVA AlumniSphere",
     description:
-      "Read official REVA University announcements, alumni reunion updates, mentorship drives, and campus news.",
+      "Read official REVA University alumni announcements, homecoming reunion updates, mentorship drives, and campus news from the Rukmini Knowledge Park community.",
     url: "https://rioweb-one.vercel.app/announcements",
-    siteName: "REVA AlumniSphere",
+    siteName: "REVA University",
     type: "website",
   },
 };

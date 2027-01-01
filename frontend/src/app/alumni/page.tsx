@@ -10,13 +10,14 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Alumni Directory",
   description:
-    "Browse and search verified REVA University graduates by batch, program, company, city, and mentorship availability.",
+    "Browse and search verified REVA University graduates by batch year, program, section, company, city, and mentorship availability on the official directory.",
+  alternates: { canonical: "/alumni" },
   openGraph: {
     title: "Alumni Directory | REVA AlumniSphere",
     description:
-      "Browse and search verified REVA University graduates by batch, program, company, city, and mentorship availability.",
+      "Browse and search verified REVA University graduates by batch year, program, section, company, city, and mentorship availability on the official directory.",
     url: "https://rioweb-one.vercel.app/alumni",
-    siteName: "REVA AlumniSphere",
+    siteName: "REVA University",
     type: "website",
   },
 };

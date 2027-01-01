@@ -1,8 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getAlumni, getAlumniAvatarUrl, Alumni } from "@/lib/api";
 import { getActiveAuthToken } from "@/app/actions";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Alumni Mentorship Hub",
+  description:
+    "Connect with verified REVA University alumni mentors for career guidance, interview prep, AI and ML specialization, cloud architecture, and higher studies.",
+  alternates: { canonical: "/mentorship" },
+  openGraph: {
+    title: "Alumni Mentorship Hub | REVA AlumniSphere",
+    description:
+      "Connect with verified REVA University alumni mentors for career guidance, interview prep, AI and ML specialization, cloud architecture, and higher studies.",
+    url: "https://rioweb-one.vercel.app/mentorship",
+    siteName: "REVA University",
+    type: "website",
+  },
+};
 
 const MENTOR_TOPICS = [
   "AI/ML",

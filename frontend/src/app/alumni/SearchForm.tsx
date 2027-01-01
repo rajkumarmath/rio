@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { FormEvent } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 
 const MENTOR_TOPICS = [
   "AI/ML",
@@ -22,36 +23,62 @@ export default function SearchForm({
   pageSize: number;
 }) {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   const getVal = (key: string): string => {
     const val = initial[key];
     return typeof val === "string" ? val : "";
   };
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
+  const initialSearch = getVal("search") || getVal("q");
+  const [searchText, setSearchText] = useState(initialSearch);
+  const debouncedSearch = useDebouncedValue(searchText, 400);
+  const lastPushedSearchRef = useRef(initialSearch.trim());
+
+  const pushFormFilters = (overrideSearch?: string) => {
+    if (!formRef.current) return;
+    const formData = new FormData(formRef.current);
     const params = new URLSearchParams();
 
     for (const [key, value] of formData.entries()) {
+      if (key === "search") continue;
       if (value && typeof value === "string" && value.trim() !== "") {
         params.append(key, value.trim());
       }
     }
+    const finalSearch = (overrideSearch !== undefined ? overrideSearch : searchText).trim();
+    if (finalSearch) {
+      params.set("search", finalSearch);
+    }
+    lastPushedSearchRef.current = finalSearch;
     params.set("limit", String(pageSize));
     params.set("page", "1");
 
     router.push(`/alumni?${params.toString()}`);
   };
 
+  useEffect(() => {
+    const clean = debouncedSearch.trim();
+    if (clean === lastPushedSearchRef.current) return;
+    pushFormFilters(clean);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debouncedSearch]);
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    pushFormFilters();
+  };
+
   const handleReset = () => {
+    lastPushedSearchRef.current = "";
+    setSearchText("");
     router.push(`/alumni?limit=${pageSize}`);
   };
 
   const mentorChecked = getVal("open_to_mentor") === "true" || getVal("is_mentor") === "true";
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-sm">
+    <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-sm">
       <div>
         <label className="text-xs font-semibold mb-xs block" style={{ color: "#cbd5e1" }}>
           Search (Name, SRN, or Company)
@@ -59,7 +86,8 @@ export default function SearchForm({
         <input
           type="text"
           name="search"
-          defaultValue={getVal("search") || getVal("q")}
+          value={searchText}
+          onChange={(e) => setSearchText(e.target.value)}
           className="input-field"
           placeholder="e.g. R22EM075 or Walmart"
         />

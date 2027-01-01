@@ -1,8 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getPlacementStats, PlacementStats } from "@/lib/api";
 import AnalyticsBreakdown from "./AnalyticsBreakdown";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Placement & Recruiter Analytics",
+  description:
+    "Explore live REVA University placement analytics, salary benchmarks, top hiring recruiters, and AIML and AI&DS branch statistics across graduating sections.",
+  alternates: { canonical: "/analytics" },
+  openGraph: {
+    title: "Placement & Recruiter Analytics | REVA AlumniSphere",
+    description:
+      "Explore live REVA University placement analytics, salary benchmarks, top hiring recruiters, and AIML and AI&DS branch statistics across graduating sections.",
+    url: "https://rioweb-one.vercel.app/analytics",
+    siteName: "REVA University",
+    type: "website",
+  },
+};
 
 export default async function PlacementAnalyticsPage() {
   let stats: PlacementStats | null = null;

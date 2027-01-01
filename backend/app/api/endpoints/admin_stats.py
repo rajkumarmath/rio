@@ -1,9 +1,10 @@
 import re
 import statistics
 from collections import defaultdict
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
+from app.core.cache import app_cache
 from app.database import get_db
 from app.models import AlumniProfile, Department, GraduationBatch, Announcement, AdministrativeUser, AuditLog
 from app.api.deps import get_current_admin
@@ -181,5 +182,17 @@ def get_admin_placement_stats(db: Session = Depends(get_db), admin: Administrati
 
 
 @public_stats_router.get("/placements")
-def get_public_placement_stats(db: Session = Depends(get_db)):
-    return _compute_placement_stats(db)
+def get_public_placement_stats(
+    response: Response = None,
+    db: Session = Depends(get_db),
+):
+    cached = app_cache.get("analytics", "placements_summary")
+    if cached is not None:
+        if response is not None:
+            response.headers["X-Cache"] = "HIT"
+        return cached
+    stats_data = _compute_placement_stats(db)
+    app_cache.set("analytics", "placements_summary", stats_data)
+    if response is not None:
+        response.headers["X-Cache"] = "MISS"
+    return stats_data
