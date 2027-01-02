@@ -52,8 +52,9 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/reva-icon-512.png", type: "image/png", sizes: "512x512" },
+      { url: "/favicon.ico", sizes: "48x48" },
+      { url: "/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icon-144.png", type: "image/png", sizes: "144x144" },
     ],
     shortcut: "/favicon.ico",
     apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
@@ -66,10 +67,10 @@ export const metadata: Metadata = {
     siteName: "REVA AlumniSphere",
     images: [
       {
-        url: "/reva_campus_main.jpg",
+        url: "/images/campus/reva-1.jpg",
         width: 1200,
         height: 630,
-        alt: "REVA University Rukmini Knowledge Park Campus",
+        alt: "REVA University Main Entrance Gate — Rukmini Knowledge Park",
       },
     ],
     locale: "en_US",
@@ -80,7 +81,7 @@ export const metadata: Metadata = {
     title: "REVA AlumniSphere",
     description:
       "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
-    images: ["/reva_campus_main.jpg"],
+    images: ["/images/campus/reva-1.jpg"],
   },
 };
 

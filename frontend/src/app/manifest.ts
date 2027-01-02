@@ -12,6 +12,16 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#e85d04",
     icons: [
       {
+        src: "/icon-192.png",
+        sizes: "192x192",
+        type: "image/png",
+      },
+      {
+        src: "/icon-144.png",
+        sizes: "144x144",
+        type: "image/png",
+      },
+      {
         src: "/reva-icon-512.png",
         sizes: "512x512",
         type: "image/png",

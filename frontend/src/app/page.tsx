@@ -79,10 +79,10 @@ export default async function HomePage() {
   };
 
   const heroSlides: CampusSlide[] = [
-    resolveCampusSlide("reva-1.jpg", bannerImage, "REVA University Rukmini Knowledge Park Campus, Bengaluru"),
-    resolveCampusSlide("reva-2.jpg", "/ruaa_meet.jpg", "REVA University Alumni Association (RUAA) Grand Alumni Meet"),
-    resolveCampusSlide("reva-3.jpg", "/reva_convocation.jpg", "REVA University Convocation and Academic Celebration"),
-    resolveCampusSlide("reva-4.jpg", bannerImage, "REVA University Innovation and Campus Infrastructure"),
+    resolveCampusSlide("reva-1.jpg", bannerImage, "REVA University Main Entrance Gate at Dusk, Bengaluru"),
+    resolveCampusSlide("reva-2.jpg", "/ruaa_meet.jpg", "REVA University Sir C. V. Raman Block and Green Campus"),
+    resolveCampusSlide("reva-3.jpg", "/reva_convocation.jpg", "Aerial View of REVA University Campus Blocks, Yelahanka"),
+    resolveCampusSlide("reva-4.jpg", bannerImage, "REVA University Rukmini Knowledge Park Campus"),
   ];
 
   const leaders = leadership.leaders || [
