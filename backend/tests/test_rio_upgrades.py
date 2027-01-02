@@ -1247,7 +1247,116 @@ def test_cache_fts_health_and_invalidation(db_session):
         assert health_body["database"]["connected"] is True
         assert isinstance(health_body["database"]["latency_ms"], (int, float))
         assert health_body["uptime_seconds"] >= 0
+        assert "pool" in health_body["database"]
         assert "cache" in health_body and "hits" in health_body["cache"]
     finally:
         app_main.SessionLocal = orig_session_local
+
+
+def test_hardening_otp_429_append_only_audit_cursor_and_tracing(db_session):
+    """Verify per-account 429 OTP throttling with Retry-After, append-only AuditLog guard, consent_status, cursor pagination, and X-Request-ID tracing."""
+    from datetime import date as py_date
+    from fastapi import BackgroundTasks, HTTPException, Response
+    from fastapi.testclient import TestClient
+    from starlette.requests import Request
+    from app.core.rate_limit import clear_account_otp_rate_limit
+    from app.models import AlumniProfile, AuditLog
+    from app.schemas.alumni import AlumniPublicOut
+    from app.api.endpoints.auth import initiate_alumni_claim, ClaimInitiateRequest
+    from app.api.endpoints.alumni import list_alumni
+    from app.services.audit import record_audit_log
+    import main as app_main
+
+    clear_account_otp_rate_limit()
+
+    # 1. Explicit consent_status + cursor pagination
+    a1 = AlumniProfile(
+        srn="R22EC001",
+        first_name="Demo",
+        last_name="One",
+        email="r22ec001@reva.edu.in",
+        dob=py_date(2004, 5, 10),
+        personal_email="demo.one@gmail.com",
+        is_claimed=False,
+    )
+    a2 = AlumniProfile(
+        srn="R22EC002",
+        first_name="Demo",
+        last_name="Two",
+        email="r22ec002@reva.edu.in",
+        is_claimed=True,
+    )
+    db_session.add_all([a1, a2])
+    db_session.commit()
+    db_session.refresh(a1)
+    db_session.refresh(a2)
+
+    assert AlumniPublicOut.model_validate(a1).consent_status == "pending_consent"
+    assert AlumniPublicOut.model_validate(a2).consent_status == "consented"
+
+    p1 = list_alumni(page=1, cursor=None, limit=1, response=Response(), db=db_session, current_user=None)
+    assert len(p1.items) == 1
+    assert p1.next_cursor == p1.items[0].id
+    p2 = list_alumni(page=1, cursor=p1.next_cursor, limit=1, response=Response(), db=db_session, current_user=None)
+    assert len(p2.items) == 1
+    assert p2.items[0].id < p1.items[0].id
+
+    # 2. Per-account OTP 429 + Retry-After header after 3 attempts
+    mock_req = Request({"type": "http", "method": "POST", "path": "/api/auth/claim/initiate", "headers": [], "client": ("127.0.0.1", 12345)})
+    for _ in range(3):
+        res = initiate_alumni_claim(
+            request=mock_req,
+            payload=ClaimInitiateRequest(srn="R22EC001", dob="2004-05-10"),
+            background_tasks=BackgroundTasks(),
+            db=db_session,
+        )
+        assert res["masked_email"] == "de******@gmail.com"
+
+    throttled = False
+    try:
+        initiate_alumni_claim(
+            request=mock_req,
+            payload=ClaimInitiateRequest(srn="R22EC001", dob="2004-05-10"),
+            background_tasks=BackgroundTasks(),
+            db=db_session,
+        )
+    except HTTPException as exc:
+        throttled = exc.status_code == 429 and int(exc.headers.get("Retry-After", "0")) > 0
+    assert throttled
+
+    # 3. Append-only AuditLog guard rejects update & delete
+    log_row = record_audit_log(
+        db_session,
+        actor_id="system:test",
+        actor_role="system",
+        action="APPEND_ONLY_TEST",
+        target_entity="audit_logs",
+        commit=True,
+    )
+    db_session.refresh(log_row)
+
+    update_blocked = False
+    try:
+        log_row.action = "TAMPERED"
+        db_session.commit()
+    except PermissionError:
+        db_session.rollback()
+        update_blocked = True
+    assert update_blocked
+
+    delete_blocked = False
+    try:
+        db_session.delete(log_row)
+        db_session.commit()
+    except PermissionError:
+        db_session.rollback()
+        delete_blocked = True
+    assert delete_blocked
+
+    # 4. X-Request-ID & X-Process-Time-Ms HTTP tracing headers via TestClient
+    with TestClient(app_main.app) as client:
+        resp = client.get("/health", headers={"X-Request-ID": "trace-rio-check-01"})
+        assert resp.headers.get("X-Request-ID") == "trace-rio-check-01"
+        assert float(resp.headers.get("X-Process-Time-Ms", "-1")) >= 0.0
+
 

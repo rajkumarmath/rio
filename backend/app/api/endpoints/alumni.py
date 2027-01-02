@@ -41,6 +41,7 @@ router = APIRouter()
 @router.get("", response_model=AlumniPaginatedResponse, include_in_schema=False)
 def list_alumni(
     page: int = Query(1, ge=1),
+    cursor: Optional[int] = Query(None, ge=1),
     size: Optional[int] = Query(None, ge=1, le=100),
     limit: Optional[int] = Query(None, ge=1, le=100),
     q: Optional[str] = None,
@@ -63,6 +64,7 @@ def list_alumni(
     current_user: Optional[Dict[str, Any]] = Depends(get_optional_current_user),
 ):
     effective_size = limit if limit is not None else (size if size is not None else 20)
+    cursor_val = cursor if isinstance(cursor, int) else None
     search_term = (search or q or "").strip()
     mentor_filter = open_to_mentor if open_to_mentor is not None else is_mentor
     sort_mode = (sort or "").strip().lower()
@@ -71,6 +73,7 @@ def list_alumni(
     if current_user is None:
         cache_key = (
             page,
+            cursor_val,
             effective_size,
             search_term.lower(),
             year,
@@ -237,18 +240,31 @@ def list_alumni(
             a for a in all_candidates
             if a.mentorship_topics and any(target_topic in str(t).lower() for t in a.mentorship_topics)
         ]
+        if cursor_val is not None:
+            filtered = [a for a in filtered if a.id < cursor_val]
         total = len(filtered)
         pages = math.ceil(total / effective_size) if total > 0 else 0
-        offset = (page - 1) * effective_size
+        offset = 0 if cursor_val is not None else (page - 1) * effective_size
         items = filtered[offset:offset + effective_size]
     else:
-        total = query.count()
-        pages = math.ceil(total / effective_size) if total > 0 else 0
-        offset = (page - 1) * effective_size
-        items = query.order_by(*order_clauses).offset(offset).limit(effective_size).all()
+        if cursor_val is not None and sort_mode != "package_desc" and fts_rank_expr is None:
+            query = query.filter(AlumniProfile.id < cursor_val)
+            total = query.count()
+            pages = math.ceil(total / effective_size) if total > 0 else 0
+            items = query.order_by(*order_clauses).limit(effective_size).all()
+        else:
+            total = query.count()
+            pages = math.ceil(total / effective_size) if total > 0 else 0
+            offset = (page - 1) * effective_size
+            items = query.order_by(*order_clauses).offset(offset).limit(effective_size).all()
 
     schema_cls = AlumniAuthenticatedOut if current_user is not None else AlumniPublicOut
     serialized_items = [schema_cls.model_validate(item) for item in items]
+    next_cursor = (
+        serialized_items[-1].id
+        if serialized_items and len(serialized_items) == effective_size and total > len(serialized_items)
+        else None
+    )
 
     payload = AlumniPaginatedResponse(
         items=serialized_items,
@@ -258,6 +274,7 @@ def list_alumni(
         size=effective_size,
         total_pages=pages,
         pages=pages,
+        next_cursor=next_cursor,
     )
     if cache_key is not None:
         app_cache.set("directory", cache_key, payload)

@@ -24,6 +24,7 @@ type IconKind =
   | "announcements"
   | "about"
   | "contact"
+  | "health"
   | "student"
   | "alumni"
   | "claim"
@@ -111,6 +112,12 @@ function DrawerIcon({ kind }: { kind: IconKind }) {
           <polyline points="22,6 12,13 2,6" />
         </svg>
       );
+    case "health":
+      return (
+        <svg {...common}>
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+        </svg>
+      );
     case "student":
       return (
         <svg {...common}>
@@ -143,14 +150,6 @@ function DrawerIcon({ kind }: { kind: IconKind }) {
   }
 }
 
-const DESKTOP_NAV_ITEMS = [
-  { href: "/", label: "Home" },
-  { href: "/alumni", label: "Alumni Directory" },
-  { href: "/analytics", label: "Placements & Analytics" },
-  { href: "/referrals", label: "Jobs & Referrals" },
-  { href: "/mentorship", label: "Mentorship" },
-];
-
 const DRAWER_EXPLORE_ITEMS: Array<{ href: string; label: string; icon: IconKind }> = [
   { href: "/", label: "Home", icon: "home" },
   { href: "/alumni", label: "Alumni Directory", icon: "directory" },
@@ -161,6 +160,7 @@ const DRAWER_EXPLORE_ITEMS: Array<{ href: string; label: string; icon: IconKind 
   { href: "/announcements", label: "Announcements", icon: "announcements" },
   { href: "/about", label: "About Us", icon: "about" },
   { href: "/contact", label: "Contact Us", icon: "contact" },
+  { href: "/health", label: "System Status", icon: "health" },
 ];
 
 const DRAWER_PORTAL_ITEMS: Array<{
@@ -170,32 +170,26 @@ const DRAWER_PORTAL_ITEMS: Array<{
   icon: IconKind;
   accent?: boolean;
 }> = [
-    {
-      href: "/signin?role=student",
-      label: "Student Login",
-      subtitle: "Search alumni directory & mentors",
-      icon: "student",
-    },
-    {
-      href: "/signin?role=alumni",
-      label: "Alumni Login",
-      subtitle: "Manage profile, mentorship & referrals",
-      icon: "alumni",
-    },
-    {
-      href: "/claim-profile",
-      label: "Claim Profile",
-      subtitle: "Verify SRN & DOB to activate account",
-      icon: "claim",
-      accent: true,
-    },
-    {
-      href: "/admin/login",
-      label: "Admin Login",
-      subtitle: "Placement cell & portal administration",
-      icon: "admin",
-    },
-  ];
+  {
+    href: "/login?portal=alumni",
+    label: "Login (Alumni / Student)",
+    subtitle: "Unified alumni, student & faculty portal",
+    icon: "alumni",
+  },
+  {
+    href: "/claim-profile",
+    label: "Claim Profile",
+    subtitle: "Verify SRN & DOB to activate account",
+    icon: "claim",
+    accent: true,
+  },
+  {
+    href: "/login?portal=admin",
+    label: "Admin Login",
+    subtitle: "Placement cell & portal administration",
+    icon: "admin",
+  },
+];
 
 export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBadge | null }) {
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
@@ -310,39 +304,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
 
   return (
     <header style={{ position: "sticky", top: 0, zIndex: 100, backgroundColor: "#ffffff" }}>
-      {/* Top Deep-Charcoal Utility Bar */}
-      <div
-        style={{
-          backgroundColor: "#1e293b",
-          color: "#cbd5e1",
-          fontSize: "0.78rem",
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-        }}
-      >
-        <div
-          className="container flex justify-between items-center"
-          style={{ minHeight: "36px", padding: "0.35rem 1rem", flexWrap: "wrap", gap: "0.5rem" }}
-        >
-          <div className="flex items-center gap-md" style={{ flexWrap: "wrap" }}>
-            <a href="mailto:alumni@reva.edu.in" style={{ color: "#f8fafc", fontWeight: 500 }}>
-              alumni@reva.edu.in
-            </a>
-            <span style={{ color: "#64748b" }}>|</span>
-            <span style={{ color: "#cbd5e1" }}>+91-90211 90211 / 080-46966966</span>
-          </div>
-
-          <div className="flex items-center gap-md">
-            <Link href="/about" style={{ color: "#cbd5e1", fontSize: "0.78rem" }}>
-              About Us
-            </Link>
-            <Link href="/contact" style={{ color: "#cbd5e1", fontSize: "0.78rem" }}>
-              Contact Us
-            </Link>
-          </div>
-        </div>
-      </div>
-
-      {/* Crisp Institutional Main Header */}
+      {/* Clean Institutional Main Header: Logo Left, Three-Bar Hamburger Right */}
       <div
         className="container flex justify-between items-center"
         style={{ minHeight: "74px", padding: "0.55rem 1rem", gap: "1rem" }}
@@ -370,40 +332,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           </div>
         </Link>
 
-        {/* Clean Uncluttered Desktop Links */}
-        <nav
-          aria-label="Primary navigation"
-          className="desktop-nav"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.35rem",
-          }}
-        >
-          {DESKTOP_NAV_ITEMS.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                style={{
-                  padding: "0.45rem 0.78rem",
-                  fontSize: "0.86rem",
-                  fontWeight: active ? 700 : 500,
-                  borderRadius: "6px",
-                  color: active ? "#e85d04" : "#1e293b",
-                  background: active ? "#fff7ed" : "transparent",
-                  borderBottom: active ? "2px solid #e85d04" : "2px solid transparent",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* Right Side: Live Notification Bell (if authenticated) + Clean Three-Bar Hamburger Menu */}
+        {/* Right Side: Live Notification Bell (if authenticated) + Three-Bar Hamburger Trigger */}
         <div className="flex items-center gap-sm" style={{ flexShrink: 0 }}>
           <NotificationBell />
 
@@ -419,25 +348,21 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
               display: "inline-flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "0.5rem",
-              height: "42px",
-              padding: "0 0.85rem",
+              width: "44px",
+              height: "44px",
               background: drawerOpen ? "#fff7ed" : "#ffffff",
               border: drawerOpen ? "1px solid #e85d04" : "1px solid #d1d5db",
               borderRadius: "8px",
               cursor: "pointer",
               color: drawerOpen ? "#e85d04" : "#1e293b",
-              fontWeight: 600,
-              fontSize: "0.84rem",
               transition: "all 0.2s ease",
             }}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
               <line x1="3" y1="6" x2="21" y2="6" />
               <line x1="3" y1="12" x2="21" y2="12" />
               <line x1="3" y1="18" x2="21" y2="18" />
             </svg>
-            <span className="menu-btn-label">Menu</span>
           </button>
         </div>
       </div>
@@ -500,7 +425,7 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
             style={{ display: "flex", alignItems: "center", gap: "0.65rem", textDecoration: "none", color: "#111827" }}
           >
             <Image
-              src="/reva-icon-512.png"
+              src="/icon-192.png"
               alt="REVA University Logo"
               width={32}
               height={32}
@@ -729,14 +654,6 @@ export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBad
           border-color: #e85d04 !important;
           color: #e85d04 !important;
           background: #fff7ed !important;
-        }
-        @media (max-width: 960px) {
-          .desktop-nav {
-            display: none !important;
-          }
-          .menu-btn-label {
-            display: none;
-          }
         }
       `}</style>
     </header>

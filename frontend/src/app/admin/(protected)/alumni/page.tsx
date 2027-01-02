@@ -40,7 +40,7 @@ export default async function AdminAlumniList({
     });
   } catch (err: unknown) {
     if (typeof err === "object" && err !== null && "status" in err && (err as { status: number }).status === 401) {
-      redirect("/admin/login");
+      redirect("/login?portal=admin");
     }
     error = err instanceof Error ? err.message : "Failed to load alumni.";
   }

@@ -10,12 +10,12 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Alumni Directory",
   description:
-    "Browse and search verified REVA University graduates by batch year, program, section, company, city, and mentorship availability on the official directory.",
+    "Browse and search REVA University graduate cohorts by batch year, program, section, company, city, and mentorship availability in the alumni directory.",
   alternates: { canonical: "/alumni" },
   openGraph: {
     title: "Alumni Directory | REVA AlumniSphere",
     description:
-      "Browse and search verified REVA University graduates by batch year, program, section, company, city, and mentorship availability on the official directory.",
+      "Browse and search REVA University graduate cohorts by batch year, program, section, company, city, and mentorship availability in the alumni directory.",
     url: "https://revagrads.vercel.app/alumni",
     siteName: "REVA AlumniSphere",
     type: "website",
@@ -548,6 +548,22 @@ export default async function AlumniDirectory({
                                 }}
                               >
                                 ✓ Claimed
+                              </span>
+                            )}
+                            {!alumnus.is_claimed && (
+                              <span
+                                style={{
+                                  marginLeft: "4px",
+                                  padding: "0.12rem 0.48rem",
+                                  borderRadius: "4px",
+                                  background: "#f1f5f9",
+                                  border: "1px solid #cbd5e1",
+                                  color: "#475569",
+                                  fontSize: "0.68rem",
+                                  fontWeight: 600,
+                                }}
+                              >
+                                Pending Consent
                               </span>
                             )}
                           </div>

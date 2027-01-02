@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "REVA AlumniSphere",
     short_name: "REVA Alumni",
     description:
-      "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+      "Official alumni network of REVA University, Bengaluru. Discover REVA University graduate profiles, placement analytics, alumni mentorship, and career referrals.",
     start_url: "/",
     display: "standalone",
     background_color: "#ffffff",

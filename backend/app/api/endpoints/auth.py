@@ -17,7 +17,7 @@ from app.database import get_db
 from app.models import AdministrativeUser, AlumniProfile, RefreshToken
 from app.core.cache import invalidate_alumni_caches
 from app.core.config import settings
-from app.core.rate_limit import limiter
+from app.core.rate_limit import limiter, enforce_account_otp_rate_limit
 from app.core.security import (
     verify_password,
     create_access_token,
@@ -323,6 +323,8 @@ def initiate_alumni_claim(
             detail="SRN and Date of Birth do not match university records."
         )
 
+    enforce_account_otp_rate_limit(f"claim:{srn}", max_attempts=3, window_seconds=900)
+
     target_email = _select_otp_email(alumnus, prefer_personal=payload.prefer_personal)
     if not target_email:
         raise HTTPException(
@@ -503,6 +505,8 @@ def initiate_forgot_password(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="SRN/email and Date of Birth do not match university records."
         )
+
+    enforce_account_otp_rate_limit(f"reset:{(alumnus.srn or identifier).upper()}", max_attempts=3, window_seconds=900)
 
     target_email = _select_otp_email(alumnus, prefer_personal=payload.prefer_personal)
     if not target_email:

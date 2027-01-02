@@ -20,7 +20,7 @@ export default async function AdminAnnouncementsList({
     data = await getAdminAnnouncements(page, 20);
   } catch (err: unknown) {
     if (typeof err === "object" && err !== null && "status" in err && (err as { status: number }).status === 401) {
-      redirect("/admin/login");
+      redirect("/login?portal=admin");
     }
     error = err instanceof Error ? err.message : "Failed to load announcements.";
   }

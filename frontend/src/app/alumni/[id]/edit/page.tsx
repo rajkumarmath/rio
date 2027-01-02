@@ -27,7 +27,7 @@ export default async function EditAlumniProfilePage({
 
   // Strict alumni isolation: only the exact claimed alumnus can edit their profile here
   if (!alumniSession || Number(alumniSession.alumni_id) !== numId) {
-    redirect("/signin");
+    redirect("/login");
   }
 
   let profile = null;

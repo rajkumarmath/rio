@@ -76,6 +76,7 @@ class AlumniPublicOut(BaseModel):
     show_personal_email: bool = Field(default=False, exclude=True)
 
     is_claimed: bool = False
+    consent_status: str = "pending_consent"
     is_mentor: bool = False
     open_to_mentor: bool = False
     mentorship_topics: Optional[List[str]] = []
@@ -118,6 +119,7 @@ class AlumniPublicOut(BaseModel):
             resolved_contact = None
         self.contact_email = resolved_contact
         self.contact_gmail = resolved_contact
+        self.consent_status = "consented" if self.is_claimed else "pending_consent"
         # Sync legacy is_mentor with open_to_mentor
         mentor_flag = bool(self.open_to_mentor or self.is_mentor)
         self.open_to_mentor = mentor_flag
@@ -192,6 +194,7 @@ class AlumniPrivateSelfOut(BaseModel):
     contact_gmail: Optional[str] = None
 
     is_claimed: bool = False
+    consent_status: str = "pending_consent"
     is_mentor: bool = False
     open_to_mentor: bool = False
     mentorship_topics: Optional[List[str]] = []
@@ -321,4 +324,5 @@ class AlumniPaginatedResponse(BaseModel):
     size: int
     total_pages: int
     pages: int
+    next_cursor: Optional[int] = None
     model_config = {"from_attributes": True}

@@ -116,7 +116,7 @@ export default function ReferralsClient({
               Jobs, Internships &amp; Alumni Referrals
             </h1>
             <p className="text-sm mt-xs" style={{ color: "#cbd5e1", maxWidth: "660px" }}>
-              Verified openings shared by REVA alumni across top recruiters. Signed-in alumni can post active referrals directly.
+              Openings shared directly by opted-in REVA alumni across top recruiters. Signed-in alumni can post active referrals directly.
             </p>
           </div>
 
@@ -130,7 +130,7 @@ export default function ReferralsClient({
                 {showPostForm ? "Close Form" : "+ Post a Referral"}
               </button>
             ) : (
-              <Link href="/signin" className="btn btn-accent">
+              <Link href="/login" className="btn btn-accent">
                 Alumni Sign In to Post
               </Link>
             )}

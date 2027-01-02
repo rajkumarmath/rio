@@ -18,7 +18,7 @@ export const metadata: Metadata = {
     template: "%s | REVA AlumniSphere",
   },
   description:
-    "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+    "Official alumni network of REVA University, Bengaluru. Discover REVA University graduate profiles, placement analytics, alumni mentorship, and career referrals.",
   keywords: [
     "REVA AlumniSphere",
     "REVA University",
@@ -62,7 +62,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "REVA AlumniSphere",
     description:
-      "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+      "Official alumni network of REVA University, Bengaluru. Discover REVA University graduate profiles, placement analytics, alumni mentorship, and career referrals.",
     url: "https://revagrads.vercel.app",
     siteName: "REVA AlumniSphere",
     images: [
@@ -80,7 +80,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "REVA AlumniSphere",
     description:
-      "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+      "Official alumni network of REVA University, Bengaluru. Discover REVA University graduate profiles, placement analytics, alumni mentorship, and career referrals.",
     images: ["/images/campus/reva-1.jpg"],
   },
 };
@@ -135,7 +135,12 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <script type="application/ld+json">{JSON.stringify(websiteJsonLd)}</script>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c"),
+          }}
+        />
       </head>
       <body>
         <Suspense fallback={<Navbar userBadge={null} />}>

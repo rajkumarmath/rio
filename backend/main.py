@@ -1,5 +1,7 @@
+import logging
 import os
 import time
+import uuid
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,9 +12,11 @@ from sqlalchemy import text
 from app.core.cache import app_cache
 from app.core.config import settings
 from app.core.rate_limit import limiter
-from app.database import SessionLocal
+from app.database import SessionLocal, engine
 
 _APP_START_MONOTONIC = time.monotonic()
+_REQ_LOGGER = logging.getLogger("rio.http")
+SLOW_REQUEST_THRESHOLD_MS = 500.0
 from app.services.cms_seed import ensure_cms_seeded
 from app.api.endpoints import (
     importer,
@@ -90,13 +94,40 @@ app.add_middleware(
 
 
 @app.middleware("http")
-async def add_security_headers(request: Request, call_next):
+async def add_security_and_tracing_headers(request: Request, call_next):
+    request_id = (request.headers.get("x-request-id") or "").strip()[:64] or uuid.uuid4().hex
+    request.state.request_id = request_id
+    start = time.perf_counter()
+
     response = await call_next(request)
+
+    elapsed_ms = round((time.perf_counter() - start) * 1000.0, 2)
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.2f}"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+
+    if elapsed_ms >= SLOW_REQUEST_THRESHOLD_MS:
+        _REQ_LOGGER.warning(
+            "[SLOW REQUEST] id=%s method=%s path=%s status=%s duration_ms=%.2f",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
+    else:
+        _REQ_LOGGER.info(
+            "id=%s method=%s path=%s status=%s duration_ms=%.2f",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+        )
     return response
 
 os.makedirs(os.path.join("uploads", "avatars"), exist_ok=True)
@@ -136,6 +167,20 @@ def health_check():
     finally:
         db.close()
 
+    pool_telemetry = {"pool_class": type(engine.pool).__name__}
+    for attr_name, label in (
+        ("size", "pool_size"),
+        ("checkedin", "idle_connections"),
+        ("checkedout", "active_connections"),
+        ("overflow", "overflow"),
+    ):
+        fn = getattr(engine.pool, attr_name, None)
+        if callable(fn):
+            try:
+                pool_telemetry[label] = fn()
+            except Exception:
+                pass
+
     uptime_seconds = round(time.monotonic() - _APP_START_MONOTONIC, 2)
     status_text = "ok" if db_ok else "degraded"
     payload = {
@@ -143,6 +188,7 @@ def health_check():
         "database": {
             "connected": db_ok,
             "latency_ms": db_latency_ms,
+            "pool": pool_telemetry,
         },
         "cache": app_cache.stats(),
         "uptime_seconds": uptime_seconds,

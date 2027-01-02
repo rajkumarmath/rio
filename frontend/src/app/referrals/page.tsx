@@ -8,12 +8,12 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Jobs & Alumni Referrals Board",
   description:
-    "Discover verified job openings, internships, and direct alumni referrals shared by REVA University graduates across top global technology firms and startups.",
+    "Discover active job openings, student internships, and direct alumni referrals shared by opted-in REVA University graduates across leading tech companies.",
   alternates: { canonical: "/referrals" },
   openGraph: {
     title: "Jobs & Alumni Referrals Board | REVA AlumniSphere",
     description:
-      "Discover verified job openings, internships, and direct alumni referrals shared by REVA University graduates across top global technology firms and startups.",
+      "Discover active job openings, student internships, and direct alumni referrals shared by opted-in REVA University graduates across leading tech companies.",
     url: "https://revagrads.vercel.app/referrals",
     siteName: "REVA AlumniSphere",
     type: "website",

@@ -19,7 +19,7 @@ export default function Loading() {
         Loading REVA AlumniSphere...
       </div>
       <p className="text-secondary text-sm mt-xs">
-        Fetching verified university records and directory updates
+        Loading university directory and placement updates
       </p>
       <style>{`
         @keyframes spin {

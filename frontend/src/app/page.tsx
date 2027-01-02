@@ -10,7 +10,7 @@ export const instant = false;
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
   description:
-    "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+    "Official alumni network of REVA University, Bengaluru. Discover REVA University graduate profiles, placement analytics, alumni mentorship, and career referrals.",
 };
 
 interface LeaderItem {
@@ -65,7 +65,7 @@ export default async function HomePage() {
   const headline = hero.headline || "Building Dreams. Designing Future. Connected Forever.";
   const subheadline =
     hero.subheadline ||
-    "The official institutional portal of the REVA University Alumni Association (RUAA), Rukmini Knowledge Park, Bengaluru. Discover verified graduate cohorts, placement analytics, mentorship, and career referrals.";
+    "The official institutional portal of the REVA University Alumni Association (RUAA), Rukmini Knowledge Park, Bengaluru. Explore graduate cohorts, placement analytics, mentorship, and career referrals.";
   const bannerImage = hero.banner_image || "/reva_campus_main.jpg";
 
   const resolveCampusSlide = (fileName: string, fallbackSrc: string, alt: string): CampusSlide => {
@@ -153,7 +153,7 @@ export default async function HomePage() {
                 {stats ? stats.total_alumni : "2026 Cohort"}
               </div>
               <div style={{ fontSize: "0.82rem", fontWeight: 600, color: "#475569", marginTop: "4px" }}>
-                {stats ? "Verified Directory Profiles" : "School of Engineering"}
+                {stats ? "Directory Alumni Profiles" : "School of Engineering"}
               </div>
             </div>
 
@@ -484,7 +484,7 @@ export default async function HomePage() {
                 Connect with Mentors & Career Referrals
               </h3>
               <p style={{ fontSize: "0.9rem", color: "#cbd5e1" }}>
-                Browse graduates mentoring on AI/ML, Cloud, and Placements, or explore verified job openings.
+                Browse graduates mentoring on AI/ML, Cloud, and Placements, or explore shared job openings.
               </p>
             </div>
             <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>

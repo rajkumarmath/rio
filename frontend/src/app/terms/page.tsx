@@ -109,7 +109,7 @@ export default function TermsPage() {
           <Link href="/privacy" className="text-sm font-semibold">
             ← View Privacy Policy
           </Link>
-          <Link href="/signin" className="btn btn-accent" style={{ padding: '0.65rem 1.5rem', fontSize: '0.9rem' }}>
+          <Link href="/login" className="btn btn-accent" style={{ padding: '0.65rem 1.5rem', fontSize: '0.9rem' }}>
             Proceed to Sign In
           </Link>
         </div>

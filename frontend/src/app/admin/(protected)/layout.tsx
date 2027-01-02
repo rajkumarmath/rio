@@ -12,7 +12,7 @@ async function AdminRoleGuard({ children }: { children: React.ReactNode }) {
     redirect("/alumni");
   }
   if (!isAdmin) {
-    redirect("/signin");
+    redirect("/login?portal=admin");
   }
 
   let openInquiriesCount = 0;

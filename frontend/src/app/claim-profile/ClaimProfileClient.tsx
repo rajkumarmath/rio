@@ -348,7 +348,7 @@ export default function ClaimProfileClient() {
           <Link href="/alumni" className="text-sm" style={{ color: "#64748b" }}>
             &larr; Browse Alumni Directory
           </Link>
-          <Link href="/signin" className="text-sm font-semibold" style={{ color: "#e85d04" }}>
+          <Link href="/login" className="text-sm font-semibold" style={{ color: "#e85d04" }}>
             Already Claimed? Sign In &rarr;
           </Link>
         </div>

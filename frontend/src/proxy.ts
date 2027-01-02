@@ -15,18 +15,22 @@ export default function proxy(request: NextRequest) {
     }
     if (!adminToken) {
       const url = request.nextUrl.clone();
-      url.pathname = '/admin/login';
+      url.pathname = '/login';
+      url.searchParams.set('portal', 'admin');
       return NextResponse.redirect(url);
     }
   }
 
-  // Redirect authenticated admins away from login
+  // Redirect authenticated admins away from admin login route
   if (pathname === '/admin/login') {
+    const url = request.nextUrl.clone();
     if (adminToken && !alumniSession) {
-      const url = request.nextUrl.clone();
       url.pathname = '/admin';
-      return NextResponse.redirect(url);
+    } else {
+      url.pathname = '/login';
+      url.searchParams.set('portal', 'admin');
     }
+    return NextResponse.redirect(url);
   }
 
   return NextResponse.next();

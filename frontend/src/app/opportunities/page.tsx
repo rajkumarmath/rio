@@ -65,11 +65,11 @@ export default function OpportunitiesPage() {
           Alumni Career &amp; Internship Board
         </h1>
         <p className="text-secondary" style={{ maxWidth: '720px', margin: '0.75rem auto 1.5rem', lineHeight: 1.6 }}>
-          Exclusive job openings, verified alumni referrals, and student internships shared directly by REVA alumni across leading multinational tech companies, law firms, and research labs.
+          Exclusive job openings, alumni referrals, and student internships shared directly by REVA alumni across leading multinational tech companies, law firms, and research labs.
         </p>
 
         <div className="flex justify-center gap-md">
-          <Link href="/signin" className="btn btn-accent" style={{ padding: '0.75rem 1.8rem' }}>
+          <Link href="/login" className="btn btn-accent" style={{ padding: '0.75rem 1.8rem' }}>
             Post an Opening or Referral
           </Link>
           <Link href="/alumni" className="btn btn-outline" style={{ padding: '0.75rem 1.8rem' }}>

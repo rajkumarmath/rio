@@ -1,8 +1,19 @@
 from typing import Optional, Dict, Any
 from fastapi import Request
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.models import AuditLog
+
+
+@event.listens_for(AuditLog, "before_update")
+def _prevent_audit_log_update(mapper, connection, target):
+    raise PermissionError("Audit logs are strictly append-only and cannot be modified.")
+
+
+@event.listens_for(AuditLog, "before_delete")
+def _prevent_audit_log_delete(mapper, connection, target):
+    raise PermissionError("Audit logs are strictly append-only and cannot be deleted.")
 
 
 def get_client_ip(request: Optional[Request]) -> Optional[str]:

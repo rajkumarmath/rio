@@ -282,7 +282,7 @@ export default function ForgotPasswordPage() {
           className="flex justify-between items-center mt-lg pt-md"
           style={{ borderTop: "1px solid #e5e7eb", flexWrap: "wrap", gap: "0.75rem" }}
         >
-          <Link href="/signin" className="text-sm" style={{ color: "#64748b" }}>
+          <Link href="/login" className="text-sm" style={{ color: "#64748b" }}>
             &larr; Back to Sign In
           </Link>
           <Link href="/claim-profile" className="text-sm font-semibold" style={{ color: "#e85d04" }}>

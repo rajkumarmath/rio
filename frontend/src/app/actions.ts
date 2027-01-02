@@ -112,7 +112,7 @@ export async function logout() {
   await _revokeBackendRefreshToken(cookieStore.get("admin_refresh_token")?.value);
   cookieStore.delete("admin_token");
   cookieStore.delete("admin_refresh_token");
-  redirect("/admin/login");
+  redirect("/login?portal=admin");
 }
 
 export async function initiateClaimAction(
@@ -357,7 +357,7 @@ export async function resetForgottenPasswordAction(
     return { error: "Network error while resetting password." };
   }
 
-  redirect("/signin?reset=1");
+  redirect("/login?reset=1");
 }
 
 export async function bulkDeleteAllAlumniAction(confirmPhrase: string): Promise<{
@@ -387,7 +387,7 @@ export async function bulkDeleteAllAlumniAction(confirmPhrase: string): Promise<
   }
 }
 
-export async function logoutAlumni(redirectTo: string = "/signin") {
+export async function logoutAlumni(redirectTo: string = "/login") {
   const cookieStore = await cookies();
   const rawAlumni = cookieStore.get("alumni_session")?.value;
   if (rawAlumni) {

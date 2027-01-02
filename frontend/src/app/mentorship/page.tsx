@@ -8,12 +8,12 @@ export const instant = false;
 export const metadata: Metadata = {
   title: "Alumni Mentorship Hub",
   description:
-    "Connect with verified REVA University alumni mentors for career guidance, interview prep, AI and ML specialization, cloud architecture, and higher studies.",
+    "Connect with opted-in REVA University alumni mentors for career guidance, technical interview prep, AI and ML, cloud architecture, and higher studies.",
   alternates: { canonical: "/mentorship" },
   openGraph: {
     title: "Alumni Mentorship Hub | REVA AlumniSphere",
     description:
-      "Connect with verified REVA University alumni mentors for career guidance, interview prep, AI and ML specialization, cloud architecture, and higher studies.",
+      "Connect with opted-in REVA University alumni mentors for career guidance, technical interview prep, AI and ML, cloud architecture, and higher studies.",
     url: "https://revagrads.vercel.app/mentorship",
     siteName: "REVA AlumniSphere",
     type: "website",
@@ -106,7 +106,7 @@ export default async function MentorshipHubPage() {
       <div id="mentors-directory">
         <div className="flex justify-between items-center mb-md" style={{ flexWrap: "wrap", gap: "1rem" }}>
           <div>
-            <h2 style={{ fontSize: "1.4rem", color: "#1e293b" }}>Verified Alumni Mentors</h2>
+            <h2 style={{ fontSize: "1.4rem", color: "#1e293b" }}>Opted-In Alumni Mentors</h2>
             <p className="text-secondary text-sm">Alumni who opted in to guide REVA juniors</p>
           </div>
           <Link href="/alumni?open_to_mentor=true" className="text-sm font-semibold" style={{ color: "#e85d04" }}>

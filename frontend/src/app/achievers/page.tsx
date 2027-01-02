@@ -83,7 +83,7 @@ export default function AchieversPage() {
           <Link href="/alumni" className="btn btn-accent" style={{ padding: '0.75rem 1.8rem' }}>
             Explore Full Directory
           </Link>
-          <Link href="/signin" className="btn btn-outline" style={{ padding: '0.75rem 1.8rem' }}>
+          <Link href="/login" className="btn btn-outline" style={{ padding: '0.75rem 1.8rem' }}>
             Nominate an Achiever
           </Link>
         </div>
