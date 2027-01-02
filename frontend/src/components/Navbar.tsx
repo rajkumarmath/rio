@@ -24,7 +24,6 @@ type IconKind =
   | "announcements"
   | "about"
   | "contact"
-  | "health"
   | "student"
   | "alumni"
   | "claim"
@@ -112,12 +111,6 @@ function DrawerIcon({ kind }: { kind: IconKind }) {
           <polyline points="22,6 12,13 2,6" />
         </svg>
       );
-    case "health":
-      return (
-        <svg {...common}>
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-        </svg>
-      );
     case "student":
       return (
         <svg {...common}>
@@ -160,7 +153,6 @@ const DRAWER_EXPLORE_ITEMS: Array<{ href: string; label: string; icon: IconKind 
   { href: "/announcements", label: "Announcements", icon: "announcements" },
   { href: "/about", label: "About Us", icon: "about" },
   { href: "/contact", label: "Contact Us", icon: "contact" },
-  { href: "/health", label: "System Status", icon: "health" },
 ];
 
 const DRAWER_PORTAL_ITEMS: Array<{
