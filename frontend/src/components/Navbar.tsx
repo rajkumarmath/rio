@@ -170,32 +170,32 @@ const DRAWER_PORTAL_ITEMS: Array<{
   icon: IconKind;
   accent?: boolean;
 }> = [
-  {
-    href: "/signin?role=student",
-    label: "Student Login",
-    subtitle: "Search alumni directory & mentors",
-    icon: "student",
-  },
-  {
-    href: "/signin?role=alumni",
-    label: "Alumni Login",
-    subtitle: "Manage profile, mentorship & referrals",
-    icon: "alumni",
-  },
-  {
-    href: "/claim-profile",
-    label: "Claim Profile",
-    subtitle: "Verify SRN & DOB to activate account",
-    icon: "claim",
-    accent: true,
-  },
-  {
-    href: "/admin/login",
-    label: "Admin Login",
-    subtitle: "Placement cell & portal administration",
-    icon: "admin",
-  },
-];
+    {
+      href: "/signin?role=student",
+      label: "Student Login",
+      subtitle: "Search alumni directory & mentors",
+      icon: "student",
+    },
+    {
+      href: "/signin?role=alumni",
+      label: "Alumni Login",
+      subtitle: "Manage profile, mentorship & referrals",
+      icon: "alumni",
+    },
+    {
+      href: "/claim-profile",
+      label: "Claim Profile",
+      subtitle: "Verify SRN & DOB to activate account",
+      icon: "claim",
+      accent: true,
+    },
+    {
+      href: "/admin/login",
+      label: "Admin Login",
+      subtitle: "Placement cell & portal administration",
+      icon: "admin",
+    },
+  ];
 
 export default function Navbar({ userBadge = null }: { userBadge?: NavbarUserBadge | null }) {
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
