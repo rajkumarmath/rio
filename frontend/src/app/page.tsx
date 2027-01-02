@@ -1,6 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPortalData, getPlacementStats, PlacementStats, PortalData } from "@/lib/api";
+import HeroSlideshow, { CampusSlide } from "@/components/HeroSlideshow";
 
 export const instant = false;
 
@@ -65,6 +68,23 @@ export default async function HomePage() {
     "The official institutional portal of the REVA University Alumni Association (RUAA), Rukmini Knowledge Park, Bengaluru. Discover verified graduate cohorts, placement analytics, mentorship, and career referrals.";
   const bannerImage = hero.banner_image || "/reva_campus_main.jpg";
 
+  const resolveCampusSlide = (fileName: string, fallbackSrc: string, alt: string): CampusSlide => {
+    const candidatePath = path.join(process.cwd(), "public", "images", "campus", fileName);
+    const exists = fs.existsSync(candidatePath);
+    return {
+      src: exists ? `/images/campus/${fileName}` : fallbackSrc,
+      fallbackSrc,
+      alt,
+    };
+  };
+
+  const heroSlides: CampusSlide[] = [
+    resolveCampusSlide("reva-1.jpg", bannerImage, "REVA University Rukmini Knowledge Park Campus, Bengaluru"),
+    resolveCampusSlide("reva-2.jpg", "/ruaa_meet.jpg", "REVA University Alumni Association (RUAA) Grand Alumni Meet"),
+    resolveCampusSlide("reva-3.jpg", "/reva_convocation.jpg", "REVA University Convocation and Academic Celebration"),
+    resolveCampusSlide("reva-4.jpg", bannerImage, "REVA University Innovation and Campus Infrastructure"),
+  ];
+
   const leaders = leadership.leaders || [
     {
       name: "Dr. P. Shyama Raju",
@@ -90,130 +110,15 @@ export default async function HomePage() {
 
   return (
     <div style={{ background: "#ffffff", color: "#1e293b" }}>
-      {/* 1. Architectural Hero Banner */}
-      <section
-        style={{
-          position: "relative",
-          minHeight: "520px",
-          display: "flex",
-          alignItems: "center",
-          backgroundImage: `linear-gradient(100deg, rgba(17, 24, 39, 0.92) 0%, rgba(17, 24, 39, 0.78) 55%, rgba(17, 24, 39, 0.55) 100%), url('${bannerImage}')`,
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          borderBottom: "4px solid #e85d04",
-        }}
-      >
-        <div className="container" style={{ padding: "64px 24px", position: "relative", zIndex: 2 }}>
-          <div style={{ maxWidth: "760px" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "10px", marginBottom: "22px" }}>
-              <span
-                style={{
-                  padding: "5px 12px",
-                  borderRadius: "4px",
-                  background: "#e85d04",
-                  color: "#ffffff",
-                  fontSize: "0.75rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.06em",
-                  textTransform: "uppercase",
-                }}
-              >
-                {hero.badge_primary || "REVA UNIVERSITY • ACT 2012"}
-              </span>
-              <span
-                style={{
-                  padding: "5px 12px",
-                  borderRadius: "4px",
-                  background: "rgba(217, 119, 6, 0.22)",
-                  border: "1px solid rgba(245, 158, 11, 0.55)",
-                  color: "#fcd34d",
-                  fontSize: "0.75rem",
-                  fontWeight: 700,
-                  letterSpacing: "0.05em",
-                  textTransform: "uppercase",
-                }}
-              >
-                {hero.badge_secondary || "NAAC A+ ACCREDITED"}
-              </span>
-              <span
-                style={{
-                  padding: "5px 12px",
-                  borderRadius: "4px",
-                  background: "rgba(255, 255, 255, 0.12)",
-                  border: "1px solid rgba(255, 255, 255, 0.25)",
-                  color: "#f8fafc",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                  letterSpacing: "0.04em",
-                  textTransform: "uppercase",
-                }}
-              >
-                {hero.badge_tertiary || "35,000+ GLOBAL ALUMNI"}
-              </span>
-            </div>
-
-            <h1
-              style={{
-                fontFamily: "var(--font-serif)",
-                fontSize: "clamp(2.1rem, 4.5vw, 3.35rem)",
-                fontWeight: 700,
-                lineHeight: 1.12,
-                color: "#ffffff",
-                marginBottom: "18px",
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {headline}
-            </h1>
-
-            <p
-              style={{
-                fontSize: "1.06rem",
-                lineHeight: 1.65,
-                color: "#e2e8f0",
-                marginBottom: "30px",
-                maxWidth: "660px",
-              }}
-            >
-              {subheadline}
-            </p>
-
-            <div style={{ display: "flex", flexWrap: "wrap", gap: "14px" }}>
-              <Link href="/alumni" className="btn btn-accent" style={{ padding: "12px 24px", fontSize: "0.95rem" }}>
-                Explore Alumni Directory
-              </Link>
-              <Link
-                href="/claim-profile"
-                className="btn"
-                style={{
-                  padding: "12px 24px",
-                  fontSize: "0.95rem",
-                  background: "#ffffff",
-                  color: "#1e293b",
-                  border: "1px solid #ffffff",
-                  fontWeight: 600,
-                }}
-              >
-                Claim Profile via SRN
-              </Link>
-              <Link
-                href="/analytics"
-                className="btn"
-                style={{
-                  padding: "12px 22px",
-                  fontSize: "0.95rem",
-                  background: "transparent",
-                  color: "#ffffff",
-                  border: "1px solid rgba(255,255,255,0.4)",
-                  fontWeight: 600,
-                }}
-              >
-                Placement Analytics
-              </Link>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* 1. Full-Width Campus Hero Slideshow */}
+      <HeroSlideshow
+        slides={heroSlides}
+        headline={headline}
+        subheadline={subheadline}
+        badgePrimary={hero.badge_primary || "REVA UNIVERSITY • ACT 2012"}
+        badgeSecondary={hero.badge_secondary || "NAAC A+ ACCREDITED"}
+        badgeTertiary={hero.badge_tertiary || "35,000+ GLOBAL ALUMNI"}
+      />
 
       {/* 2. Institutional Scale & Live Cohort Strip */}
       <section style={{ background: "#f8f9fa", borderBottom: "1px solid #e5e7eb", padding: "32px 0" }}>
