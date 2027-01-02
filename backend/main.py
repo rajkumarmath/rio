@@ -71,7 +71,7 @@ async def _custom_rate_limit_handler(request: Request, exc: RateLimitExceeded):
 app.add_exception_handler(RateLimitExceeded, _custom_rate_limit_handler)
 
 trusted_origins = [
-    "https://rioweb-one.vercel.app",
+    "https://revagrads.vercel.app",
     "http://localhost:3000",
 ]
 for raw_group in (settings.FRONTEND_URL, settings.BACKEND_CORS_ORIGINS):

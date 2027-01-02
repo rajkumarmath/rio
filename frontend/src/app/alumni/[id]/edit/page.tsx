@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAlumniProfile } from "@/lib/api";
@@ -5,6 +6,11 @@ import { getAlumniSession } from "@/app/actions";
 import EditProfileClient from "./EditProfileClient";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Edit Alumni Profile",
+  robots: { index: false, follow: false },
+};
 
 export default async function EditAlumniProfilePage({
   params,

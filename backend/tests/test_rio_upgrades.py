@@ -924,7 +924,7 @@ def test_jwt_lifetimes_and_security_configuration():
         assert main.app.openapi_url is None
     assert hasattr(main.app.state, "limiter")
     assert "*" not in main.trusted_origins
-    assert "https://rioweb-one.vercel.app" in main.trusted_origins
+    assert "https://revagrads.vercel.app" in main.trusted_origins
 
 
 def test_helpdesk_inquiry_lifecycle(db_session):

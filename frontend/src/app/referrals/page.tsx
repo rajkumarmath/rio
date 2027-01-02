@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     title: "Jobs & Alumni Referrals Board | REVA AlumniSphere",
     description:
       "Discover verified job openings, internships, and direct alumni referrals shared by REVA University graduates across top global technology firms and startups.",
-    url: "https://rioweb-one.vercel.app/referrals",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/referrals",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };

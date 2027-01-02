@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     title: "Alumni Mentorship Hub | REVA AlumniSphere",
     description:
       "Connect with verified REVA University alumni mentors for career guidance, interview prep, AI and ML specialization, cloud architecture, and higher studies.",
-    url: "https://rioweb-one.vercel.app/mentorship",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/mentorship",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };

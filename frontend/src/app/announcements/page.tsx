@@ -13,8 +13,8 @@ export const metadata: Metadata = {
     title: "Campus Announcements | REVA AlumniSphere",
     description:
       "Read official REVA University alumni announcements, homecoming reunion updates, mentorship drives, and campus news from the Rukmini Knowledge Park community.",
-    url: "https://rioweb-one.vercel.app/announcements",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/announcements",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };
@@ -32,7 +32,7 @@ export default async function AnnouncementsPage({
 
   try {
     data = await getAnnouncements(page, 10);
-  } catch (err) {
+  } catch {
     error = "Failed to load announcements. Please try again later.";
   }
 

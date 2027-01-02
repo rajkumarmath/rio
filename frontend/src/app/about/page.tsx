@@ -13,8 +13,8 @@ export const metadata: Metadata = {
     title: "About REVA University & Alumni Association | REVA AlumniSphere",
     description:
       "Explore REVA University (Act 2012), NAAC A+ accreditation, CBCS academic framework, and the official REVA University Alumni Association (RUAA) in Bengaluru.",
-    url: "https://rioweb-one.vercel.app/about",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/about",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };

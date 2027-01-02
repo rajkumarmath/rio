@@ -8,17 +8,19 @@ import CookieConsentBanner from "@/components/CookieConsentBanner";
 import AnalyticsProvider from "@/components/AnalyticsProvider";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://rioweb-one.vercel.app"),
+  metadataBase: new URL("https://revagrads.vercel.app"),
+  applicationName: "REVA AlumniSphere",
   alternates: {
     canonical: "./",
   },
   title: {
-    default: "REVA University | AlumniSphere",
-    template: "%s | REVA University AlumniSphere",
+    default: "REVA AlumniSphere",
+    template: "%s | REVA AlumniSphere",
   },
   description:
     "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
   keywords: [
+    "REVA AlumniSphere",
     "REVA University",
     "REVA Alumni",
     "Bengaluru",
@@ -31,17 +33,32 @@ export const metadata: Metadata = {
   ],
   authors: [{ name: "REVA University Alumni Association" }],
   creator: "REVA University",
+  publisher: "REVA University",
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   icons: {
-    icon: "/favicon.ico",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/reva-icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
     shortcut: "/favicon.ico",
-    apple: "/favicon.ico",
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
   },
   openGraph: {
-    title: "REVA University | AlumniSphere",
+    title: "REVA AlumniSphere",
     description:
-      "Connect with verified graduates from REVA University. Explore placement analytics, mentorship, and referrals.",
-    url: "https://rioweb-one.vercel.app",
-    siteName: "REVA University",
+      "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
+    url: "https://revagrads.vercel.app",
+    siteName: "REVA AlumniSphere",
     images: [
       {
         url: "/reva_campus_main.jpg",
@@ -55,18 +72,53 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "REVA University | AlumniSphere",
-    description: "Connect with verified graduates from REVA University.",
+    title: "REVA AlumniSphere",
+    description:
+      "Official alumni network of REVA University, Bengaluru. Discover verified graduates, placement analytics, alumni mentorship, and active career referrals.",
     images: ["/reva_campus_main.jpg"],
   },
 };
 
 const websiteJsonLd = {
   "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "REVA University",
-  alternateName: "REVA AlumniSphere",
-  url: "https://rioweb-one.vercel.app",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://revagrads.vercel.app/#website",
+      name: "REVA AlumniSphere",
+      alternateName: ["REVA University Alumni Network", "REVA University"],
+      url: "https://revagrads.vercel.app",
+      publisher: { "@id": "https://revagrads.vercel.app/#organization" },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: "https://revagrads.vercel.app/alumni?search={search_term_string}",
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "CollegeOrUniversity",
+      "@id": "https://revagrads.vercel.app/#organization",
+      name: "REVA University",
+      alternateName: "REVA University Alumni Association (RUAA)",
+      url: "https://revagrads.vercel.app",
+      logo: {
+        "@type": "ImageObject",
+        url: "https://revagrads.vercel.app/reva-icon-512.png",
+        width: 512,
+        height: 512,
+      },
+      email: "alumni@reva.edu.in",
+      telephone: "+91-9021190211",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "Rukmini Knowledge Park, Kattigenahalli, Yelahanka",
+        addressLocality: "Bengaluru",
+        addressRegion: "Karnataka",
+        postalCode: "560064",
+        addressCountry: "IN",
+      },
+    },
+  ],
 };
 
 export default function RootLayout({

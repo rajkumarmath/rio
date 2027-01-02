@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = "https://rioweb-one.vercel.app";
+  const baseUrl = "https://revagrads.vercel.app";
 
   return {
     rules: [

@@ -1,7 +1,23 @@
+import type { Metadata } from "next";
 import { getAssociationInfo } from "@/lib/api";
 import Image from "next/image";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "REVA University Alumni Association (RUAA)",
+  description:
+    "Discover the REVA University Alumni Association (RUAA), executive leadership committee, global alumni chapters, and community giving-back initiatives.",
+  alternates: { canonical: "/association" },
+  openGraph: {
+    title: "REVA University Alumni Association (RUAA) | REVA AlumniSphere",
+    description:
+      "Discover the REVA University Alumni Association (RUAA), executive leadership committee, global alumni chapters, and community giving-back initiatives.",
+    url: "https://revagrads.vercel.app/association",
+    siteName: "REVA AlumniSphere",
+    type: "website",
+  },
+};
 
 export default async function AssociationPage() {
   let info = null;
@@ -9,7 +25,7 @@ export default async function AssociationPage() {
 
   try {
     info = await getAssociationInfo();
-  } catch (err) {
+  } catch {
     error = "Association information is currently unavailable.";
   }
 

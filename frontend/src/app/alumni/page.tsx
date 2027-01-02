@@ -16,8 +16,8 @@ export const metadata: Metadata = {
     title: "Alumni Directory | REVA AlumniSphere",
     description:
       "Browse and search verified REVA University graduates by batch year, program, section, company, city, and mentorship availability on the official directory.",
-    url: "https://rioweb-one.vercel.app/alumni",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/alumni",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };

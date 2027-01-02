@@ -7,12 +7,17 @@ import { login, loginAlumni, ActionState } from "@/app/actions";
 import PasswordInput from "@/components/PasswordInput";
 
 type Role = "alumni" | "admin" | "faculty" | "student";
+const VALID_ROLES: Role[] = ["alumni", "admin", "faculty", "student"];
 
 function SignInContent() {
   const searchParams = useSearchParams();
   const passwordWasReset = searchParams.get("reset") === "1";
+  const rawRoleParam = searchParams.get("role");
+  const roleParam = rawRoleParam?.toLowerCase() as Role | undefined;
+  const resolvedRole: Role = roleParam && VALID_ROLES.includes(roleParam) ? roleParam : "alumni";
 
-  const [role, setRole] = useState<Role>("alumni");
+  const [tabOverride, setTabOverride] = useState<{ param: string | null; role: Role } | null>(null);
+  const role: Role = tabOverride && tabOverride.param === (rawRoleParam ?? null) ? tabOverride.role : resolvedRole;
   const [adminState, adminFormAction, isAdminPending] = useActionState<ActionState | null, FormData>(login, null);
   const [alumniState, alumniFormAction, isAlumniPending] = useActionState<ActionState | null, FormData>(loginAlumni, null);
 
@@ -93,7 +98,7 @@ function SignInContent() {
                 key={tab.id}
                 type="button"
                 onClick={() => {
-                  setRole(tab.id);
+                  setTabOverride({ param: rawRoleParam ?? null, role: tab.id });
                   setPortalMessage(null);
                 }}
                 style={{

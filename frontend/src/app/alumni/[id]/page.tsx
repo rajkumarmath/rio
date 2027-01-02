@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getAlumniProfile, Alumni, getAlumniAvatarUrl, buildGmailComposeUrl } from "@/lib/api";
 import { getAlumniSession, getActiveAuthToken } from "@/app/actions";
 import Link from "next/link";
@@ -5,6 +6,49 @@ import { notFound } from "next/navigation";
 import QuickAvatarButton from "./QuickAvatarButton";
 
 export const instant = false;
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const numId = parseInt(id, 10);
+  if (Number.isNaN(numId)) {
+    return { title: "Alumni Profile" };
+  }
+
+  try {
+    const profile = await getAlumniProfile(numId);
+    const displayName = profile.name || `${profile.first_name} ${profile.last_name}`.trim();
+    const programTrack = profile.program || profile.department?.name || "REVA University";
+    const batchText = profile.batch_year || profile.batch?.year || "Alumni";
+    const roleSnippet = profile.job_role && profile.company
+      ? `${profile.job_role} at ${profile.company}`
+      : profile.company
+        ? `Placed at ${profile.company}`
+        : `Class of ${batchText}`;
+    const desc = `${displayName}${profile.srn ? ` (${profile.srn})` : ""} — ${programTrack} graduate from REVA University. ${roleSnippet}.`.slice(0, 160);
+
+    return {
+      title: profile.srn ? `${displayName} (${profile.srn})` : displayName,
+      description: desc,
+      alternates: { canonical: `/alumni/${numId}` },
+      openGraph: {
+        title: `${displayName} | REVA AlumniSphere`,
+        description: desc,
+        url: `https://revagrads.vercel.app/alumni/${numId}`,
+        siteName: "REVA AlumniSphere",
+        type: "profile",
+      },
+    };
+  } catch {
+    return {
+      title: "Alumni Profile",
+      alternates: { canonical: `/alumni/${numId}` },
+    };
+  }
+}
 
 export default async function AlumniProfilePage({ params }: { params: Promise<{ id: string }> }) {
   let profile: Alumni | null = null;

@@ -13,8 +13,8 @@ export const metadata: Metadata = {
     title: "Contact REVA University & Officials Directory | REVA AlumniSphere",
     description:
       "Contact REVA University at Rukmini Knowledge Park, Yelahanka, Bengaluru, view official university department contacts, and submit your alumni helpdesk query.",
-    url: "https://rioweb-one.vercel.app/contact",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/contact",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };

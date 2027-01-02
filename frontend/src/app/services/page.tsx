@@ -1,6 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 export const instant = false;
+
+export const metadata: Metadata = {
+  title: "Alumni Services & Transcripts Desk",
+  description:
+    "Request official REVA University transcripts, WES credential verification, permanent alumni smart cards, and Rukmini Knowledge Park campus visit passes.",
+  alternates: { canonical: "/services" },
+  openGraph: {
+    title: "Alumni Services & Transcripts Desk | REVA AlumniSphere",
+    description:
+      "Request official REVA University transcripts, WES credential verification, permanent alumni smart cards, and Rukmini Knowledge Park campus visit passes.",
+    url: "https://revagrads.vercel.app/services",
+    siteName: "REVA AlumniSphere",
+    type: "website",
+  },
+};
 
 const SERVICES = [
   {

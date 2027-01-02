@@ -2,8 +2,18 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Terms and Conditions | REVA University AlumniSphere",
-  description: "Terms and conditions of use for the REVA University AlumniSphere platform and RUAA network services.",
+  title: "Terms & Conditions",
+  description:
+    "Review the official Terms and Conditions governing REVA AlumniSphere, verified SRN profile claiming, mentorship etiquette, and RUAA platform access rules.",
+  alternates: { canonical: "/terms" },
+  openGraph: {
+    title: "Terms & Conditions | REVA AlumniSphere",
+    description:
+      "Review the official Terms and Conditions governing REVA AlumniSphere, verified SRN profile claiming, mentorship etiquette, and RUAA platform access rules.",
+    url: "https://revagrads.vercel.app/terms",
+    siteName: "REVA AlumniSphere",
+    type: "website",
+  },
 };
 
 export default function TermsPage() {

@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     title: "Placement & Recruiter Analytics | REVA AlumniSphere",
     description:
       "Explore live REVA University placement analytics, salary benchmarks, top hiring recruiters, and AIML and AI&DS branch statistics across graduating sections.",
-    url: "https://rioweb-one.vercel.app/analytics",
-    siteName: "REVA University",
+    url: "https://revagrads.vercel.app/analytics",
+    siteName: "REVA AlumniSphere",
     type: "website",
   },
 };

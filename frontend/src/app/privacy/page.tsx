@@ -2,8 +2,18 @@ import Link from "next/link";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | REVA University AlumniSphere",
-  description: "Official Institutional Privacy Policy for REVA University Alumni Association, detailing alumni data protection, access governance, and DPDP compliance.",
+  title: "Privacy Policy",
+  description:
+    "Read the official REVA AlumniSphere Privacy Policy detailing REVA University alumni data protection, privacy toggles, and DPDP Act compliance practices.",
+  alternates: { canonical: "/privacy" },
+  openGraph: {
+    title: "Privacy Policy | REVA AlumniSphere",
+    description:
+      "Read the official REVA AlumniSphere Privacy Policy detailing REVA University alumni data protection, privacy toggles, and DPDP Act compliance practices.",
+    url: "https://revagrads.vercel.app/privacy",
+    siteName: "REVA AlumniSphere",
+    type: "website",
+  },
 };
 
 export default function PrivacyPolicyPage() {
