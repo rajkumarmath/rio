@@ -299,7 +299,7 @@ function UnifiedLoginContent() {
                         fontSize: "0.75rem",
                       }}
                     >
-                      FIRST-TIME GRADUATE?
+                      are you a Alumni?
                     </span>
                   </div>
 
