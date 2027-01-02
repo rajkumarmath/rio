@@ -34,6 +34,11 @@ export const metadata: Metadata = {
   authors: [{ name: "REVA University Alumni Association" }],
   creator: "REVA University",
   publisher: "REVA University",
+  verification: {
+    other: {
+      "msvalidate.01": "067BA3237805FEFBE93410C4E04FFCA5",
+    },
+  },
   robots: {
     index: true,
     follow: true,
